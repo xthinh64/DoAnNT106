@@ -3,7 +3,7 @@ using OnlineChessGame.Network;
 
 namespace OnlineChessGame.Auth;
 
-public sealed class MySqlAuthService(string connectionString, bool allowLegacyMigration = false) : IAuthService, IPlayerProfileReader
+public sealed class MySqlAuthService(string connectionString, bool allowLegacyMigration = false) : IAuthService, IPlayerProfileReader, ILeaderboardReader
 {
     public async Task<PlayerProfile?> ReadProfileAsync(int userId, CancellationToken ct)
     {
@@ -13,6 +13,63 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
         command.Parameters.AddWithValue("@id", userId);
         await using var row = await command.ExecuteReaderAsync(ct);
         return await row.ReadAsync(ct) ? new PlayerProfile(row.GetInt32(0),row.GetString(1),row.IsDBNull(2) ? row.GetString(1) : row.GetString(2),row.GetInt32(3),row.GetInt32(4)) : null;
+    }
+
+    // ================= THÊM HÀM LẤY TOP 5 ELO VÀO MySqlAuthService =================
+    public async Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(
+        string gameMode, int limit = 5, CancellationToken ct = default)
+    {
+        string mode = string.IsNullOrWhiteSpace(gameMode) ? "CHESS" : gameMode.Trim().ToUpperInvariant();
+        int safeLimit = Math.Clamp(limit, 1, 50);
+
+        await using var db = new MySqlConnection(connectionString);
+        await db.OpenAsync(ct);
+
+        // Nếu mode == "ALL" thì lấy Elo cao nhất giữa Cờ Vua và Caro của mỗi người chơi;
+        // ngược lại lấy đúng Elo của chế độ chơi được yêu cầu ("CHESS" hoặc "CARO").
+        string sql = mode == "ALL"
+            ? """
+          SELECT u.user_id,
+                 u.username,
+                 COALESCE(NULLIF(u.display_name, ''), u.username) AS display_name,
+                 GREATEST(COALESCE(c.elo, 1200), COALESCE(r.elo, 1200)) AS best_elo
+          FROM Users u
+          LEFT JOIN UserGameStats c ON c.user_id = u.user_id AND c.game_type = 'CHESS'
+          LEFT JOIN UserGameStats r ON r.user_id = u.user_id AND r.game_type = 'CARO'
+          ORDER BY best_elo DESC, u.user_id ASC
+          LIMIT @limit
+          """
+            : """
+          SELECT u.user_id,
+                 u.username,
+                 COALESCE(NULLIF(u.display_name, ''), u.username) AS display_name,
+                 COALESCE(s.elo, 1200) AS elo
+          FROM Users u
+          LEFT JOIN UserGameStats s ON s.user_id = u.user_id AND s.game_type = @mode
+          ORDER BY elo DESC, u.user_id ASC
+          LIMIT @limit
+          """;
+
+        await using var cmd = new MySqlCommand(sql, db);
+        if (mode != "ALL")
+            cmd.Parameters.AddWithValue("@mode", mode);
+        cmd.Parameters.AddWithValue("@limit", safeLimit);
+
+        var list = new List<LeaderboardEntry>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        int rank = 1;
+        while (await reader.ReadAsync(ct))
+        {
+            list.Add(new LeaderboardEntry(
+                Rank: rank++,
+                UserId: reader.GetInt32(0),
+                Username: reader.GetString(1),
+                DisplayName: reader.GetString(2),
+                Elo: reader.GetInt32(3),
+                GameMode: mode
+            ));
+        }
+        return list;
     }
 
     private static readonly string DummyHash = PasswordHasher.Hash("dummy-not-an-account-password");

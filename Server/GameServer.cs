@@ -195,15 +195,20 @@ public sealed class GameServer : IAsyncDisposable
         }
         finally
         {
-            if (session is not null)
+           if (session is not null)
             {
                 _clients.TryRemove(session.SessionId, out _);
-                if (durable is not null && !_stop.IsCancellationRequested)
+
+                var currentRoom = _roomManager.GetRoom(session.CurrentRoomId);
+                if (currentRoom is not null && currentRoom.RemoveSpectator(session))
+                {
+                    // Khách thoát đột ngột: đã xóa khỏi danh sách xem, không động vào ván đấu
+                }
+                else if (durable is not null && !_stop.IsCancellationRequested)
                     await durable.DisconnectAsync(session, _roomManager, _stop.Token);
                 else if (durable is null)
                     await _roomManager.RemoveClientAsync(session, notifyOpponent: true);
             }
-            tcp.Dispose();
         }
     }
 
@@ -288,6 +293,15 @@ public sealed class GameServer : IAsyncDisposable
                     var room = _roomManager.GetRoom(session.CurrentRoomId);
                     if (room is null || (durable is not null && packet.RoomId != room.RoomId) ||
                         !await room.WaitUntilReadyAsync(ct)) return;
+
+                    // CHẶN QUYỀN KHÁCH: Khách chỉ được xem, không được đi cờ / đầu hàng / cầu hòa
+                    if (room.IsSpectator(session))
+                    {
+                        if (packet.Type != PacketType.CHAT)
+                            await session.SendAsync(new GamePacket(PacketType.ERROR, Payload: "Chế độ khách không thể thao tác trên bàn cờ."), ct);
+                        return;
+                    }
+
                     if (durable is not null)
                     {
                         if (packet.Type == PacketType.CHAT) await durable.RelayAsync(room, session, packet, ct);
@@ -315,11 +329,20 @@ public sealed class GameServer : IAsyncDisposable
                         }
                     }
                     await opponent.SendAsync(message, ct);
+                    // Gửi bản sao nước đi / chat cho toàn bộ khách đang xem phòng này
+                    await room.BroadcastToSpectatorsAsync(message, ct);
                     break;
                 }
 
             case PacketType.LEAVE_ROOM:
                 {
+                    // Nếu là khách đang xem thì chỉ rời phòng xem, không kết thúc trận của 2 người chơi
+                    if (_roomManager.GetRoom(session.CurrentRoomId) is { } spectatingRoom && spectatingRoom.RemoveSpectator(session))
+                    {
+                        await session.SendAsync(new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: spectatingRoom.RoomId), ct);
+                        return;
+                    }
+
                     if (durable is not null && packet.RoomId == session.CurrentRoomId &&
                         await durable.LeavePendingAsync(session, _roomManager, ct)) return;
                     if (durable is not null && _roomManager.GetRoom(session.CurrentRoomId) is { } room)
@@ -330,6 +353,79 @@ public sealed class GameServer : IAsyncDisposable
                         return;
                     }
                     await _roomManager.RemoveClientAsync(session, notifyOpponent: true);
+                    break;
+                }
+
+            // 1. Lấy bảng xếp hạng Top 5 Elo cao nhất
+            case PacketType.GET_LEADERBOARD:
+                {
+                    IReadOnlyList<LeaderboardEntry> top = auth is ILeaderboardReader reader
+                        ? await reader.GetTopEloAsync(packet.GameMode, 5, ct)
+                        : Array.Empty<LeaderboardEntry>();
+
+                    await session.SendAsync(new GamePacket(
+                        Type: PacketType.LEADERBOARD_DATA,
+                        GameMode: packet.GameMode,
+                        Leaderboard: top
+                    ), ct);
+                    break;
+                }
+
+            // 2. Lấy danh sách các phòng đang hoạt động
+            case PacketType.GET_ACTIVE_ROOMS:
+                {
+                    var activeRooms = _roomManager.GetActiveRoomInfos();
+                    await session.SendAsync(new GamePacket(
+                        Type: PacketType.ACTIVE_ROOMS_DATA,
+                        Rooms: activeRooms
+                    ), ct);
+                    break;
+                }
+
+            // 3. Khách xin vào xem một phòng đang hoạt động
+            case PacketType.SPECTATE_ROOM:
+                {
+                    if (!string.IsNullOrEmpty(session.CurrentRoomId))
+                    {
+                        await session.SendAsync(new GamePacket(PacketType.ERROR, Payload: "Bạn đang ở trong một phòng khác."), ct);
+                        return;
+                    }
+
+                    _roomManager.CancelQueue(session); // Đảm bảo thoát hàng chờ tìm trận nếu có
+                    var targetRoom = _roomManager.GetRoom(packet.RoomId);
+
+                    if (targetRoom is null || targetRoom.IsClosed || targetRoom.Closing || !targetRoom.IsReady || targetRoom.State?.Result is not null)
+                    {
+                        await session.SendAsync(new GamePacket(PacketType.ERROR, Payload: "Phòng không tồn tại hoặc trận đấu đã kết thúc."), ct);
+                        return;
+                    }
+
+                    if (!targetRoom.AddSpectator(session))
+                    {
+                        await session.SendAsync(new GamePacket(PacketType.ERROR, Payload: "Không thể vào xem phòng này."), ct);
+                        return;
+                    }
+
+                    // Gửi toàn bộ trạng thái bàn cờ hiện tại (State) cho khách đồng bộ ngay lập tức
+                    await session.SendAsync(new GamePacket(
+                        Type: PacketType.SPECTATE_JOINED,
+                        Sender: $"{targetRoom.Player1.Username}|{targetRoom.Player2.Username}",
+                        RoomId: targetRoom.RoomId,
+                        GameMode: targetRoom.GameMode,
+                        Payload: $"{targetRoom.Player1.Elo}|{targetRoom.Player2.Elo}",
+                        State: targetRoom.State
+                    ), ct);
+                    break;
+                }
+
+            // 4. Khách chủ động rời phòng xem
+            case PacketType.LEAVE_SPECTATE:
+                {
+                    var room = _roomManager.GetRoom(session.CurrentRoomId);
+                    if (room is not null)
+                        room.RemoveSpectator(session);
+
+                    await session.SendAsync(new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: packet.RoomId), ct);
                     break;
                 }
         }
