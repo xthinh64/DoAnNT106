@@ -27,7 +27,7 @@ public sealed class GameClient
     public string? MatchQueueAttemptId { get; private set; }
     public bool IsRecovering { get; private set; }
     public int MatchSide { get; private set; }
-
+    public bool IsSpectating { get; private set; }
     public event Action<string, string, int, bool, string>? OnMatchFound; // roomId, opponent, elo, first, mode
     public event Action<string>? OnMoveReceived;
     public event Action<string, string>? OnChatReceived;
@@ -39,6 +39,13 @@ public sealed class GameClient
     public event Action<string>? OnMatchUnavailable;
     public event Action<MatchState, string>? OnMatchState;
     public event Action? OnRecovering;
+
+    // --- THÊM 4 EVENT CHO BẢNG XẾP HẠNG & CHẾ ĐỘ KHÁCH ---
+    public event Action<IReadOnlyList<LeaderboardEntry>>? OnLeaderboardReceived;
+    public event Action<IReadOnlyList<ActiveRoomInfo>>? OnActiveRoomsReceived;
+    // Tham số: roomId, player1, player1Elo, player2, player2Elo, gameMode, state
+    public event Action<string, string, int, string, int, string, MatchState?>? OnSpectateJoined;
+    public event Action? OnSpectateLeft;
 
     public async Task ConnectAsync(string username, CancellationToken ct = default)
     {
@@ -139,7 +146,8 @@ public sealed class GameClient
                 var packet = await GameWire.ReadAsync<GamePacket>(stream);
                 if (!ReferenceEquals(_tcp, tcp)) break;
                 if (packet is null) break;
-                if (packet.Type is not (PacketType.MATCH_FOUND or PacketType.ERROR or PacketType.AUTHENTICATED) &&
+                if (packet.Type is not (PacketType.MATCH_FOUND or PacketType.ERROR or PacketType.AUTHENTICATED or PacketType.LEADERBOARD_DATA or PacketType.ACTIVE_ROOMS_DATA
+                    or PacketType.SPECTATE_JOINED or PacketType.LEAVE_SPECTATE) &&
                     packet.RoomId != CurrentRoomId) continue;
 
                 switch (packet.Type)
@@ -160,6 +168,7 @@ public sealed class GameClient
                                 break;
                             }
                             CurrentRoomId = packet.RoomId;
+                            IsSpectating = false;
                             MatchQueueAttemptId = packet.QueueAttemptId;
                             var parts = packet.Payload.Split('|');
                             IsResumedMatch = parts.Length > 2 && parts[2] == "RESUME";
@@ -167,7 +176,7 @@ public sealed class GameClient
                             MatchSide = isFirst ? 1 : 2;
                             CurrentMatchState = packet.State;
                             IsRecovering = false;
-                            int oppElo = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 1200;
+                            int oppElo = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 600;
                             OnMatchFound?.Invoke(packet.RoomId, packet.Sender, oppElo, isFirst, packet.GameMode);
                             if (packet.State is { } restored) OnMatchState?.Invoke(restored, "");
                             break;
@@ -207,10 +216,54 @@ public sealed class GameClient
                     case PacketType.OPPONENT_LEFT:
                         if (packet.RoomId != CurrentRoomId) break;
                         CurrentRoomId = string.Empty;
+                        IsSpectating = false;
                         CurrentMatchState = null;
                         IsRecovering = false;
                         OnOpponentLeft?.Invoke(packet.Payload);
                         break;
+                    case PacketType.LEADERBOARD_DATA:
+                        OnLeaderboardReceived?.Invoke(packet.Leaderboard ?? Array.Empty<LeaderboardEntry>());
+                        break;
+
+                    case PacketType.ACTIVE_ROOMS_DATA:
+                        OnActiveRoomsReceived?.Invoke(packet.Rooms ?? Array.Empty<ActiveRoomInfo>());
+                        break;
+
+                    case PacketType.SPECTATE_JOINED:
+                        {
+                            CurrentRoomId = packet.RoomId;
+                            IsSpectating = true;
+                            IsResumedMatch = false;
+                            MatchSide = 0;
+                            CurrentMatchState = packet.State;
+                            IsRecovering = false;
+
+                            var names = (packet.Sender ?? "").Split('|');
+                            string p1 = names.Length > 0 && !string.IsNullOrWhiteSpace(names[0]) ? names[0] : "Player 1";
+                            string p2 = names.Length > 1 && !string.IsNullOrWhiteSpace(names[1]) ? names[1] : "Player 2";
+
+                            var elos = (packet.Payload ?? "").Split('|');
+                            int p1Elo = elos.Length > 0 && int.TryParse(elos[0], out int e1) ? e1 : 600;
+                            int p2Elo = elos.Length > 1 && int.TryParse(elos[1], out int e2) ? e2 : 600; 
+
+                            OnSpectateJoined?.Invoke(packet.RoomId, p1, p1Elo, p2, p2Elo, packet.GameMode, packet.State);
+                            if (packet.State is { } currentState)
+                                OnMatchState?.Invoke(currentState, "");
+                            break;
+                        }
+
+                    case PacketType.LEAVE_SPECTATE:
+                        {
+                            if (IsSpectating || packet.RoomId == CurrentRoomId)
+                            {
+                                CurrentRoomId = string.Empty;
+                                CurrentMatchState = null;
+                                IsSpectating = false;
+                                IsRecovering = false;
+                                OnSpectateLeft?.Invoke();
+                            }
+                            break;
+                        }
                 }
             }
         }
@@ -220,6 +273,11 @@ public sealed class GameClient
             if (ReferenceEquals(_tcp, tcp))
             {
                 CloseTransport();
+                if (IsSpectating)
+                {
+                    CurrentRoomId = string.Empty;
+                    IsSpectating = false;
+                }
                 IsRecovering = !string.IsNullOrEmpty(CurrentRoomId);
                 OnDisconnected?.Invoke();
                 StartReconnect();
@@ -236,6 +294,7 @@ public sealed class GameClient
         CurrentRoomId = string.Empty;
         CurrentMatchState = null;
         IsResumedMatch = false;
+        IsSpectating = false;
         IsRecovering = false;
     }
 
@@ -250,6 +309,7 @@ public sealed class GameClient
         CurrentRoomId = string.Empty;
         CurrentMatchState = null;
         IsResumedMatch = false;
+        IsSpectating = false;
         IsRecovering = false;
         try
         {
@@ -295,6 +355,39 @@ public sealed class GameClient
         finally
         {
             _sendLock.Release();
+        }
+    }
+
+    // ================= CÁC HÀM GỌI TỪ GIAO DIỆN (UI) =================
+
+    public Task RequestLeaderboardAsync(string gameMode = "CHESS") =>
+        SendAsync(new GamePacket(PacketType.GET_LEADERBOARD, RoomId: "", GameMode: gameMode));
+
+    public Task RequestActiveRoomsAsync() =>
+        SendAsync(new GamePacket(PacketType.GET_ACTIVE_ROOMS, RoomId: ""));
+
+    public Task JoinSpectateAsync(string roomId) =>
+        SendAsync(new GamePacket(PacketType.SPECTATE_ROOM, RoomId: roomId));
+
+    public async Task LeaveSpectateAsync()
+    {
+        string room = CurrentRoomId;
+        CurrentRoomId = string.Empty;
+        CurrentMatchState = null;
+        IsSpectating = false;
+        IsRecovering = false;
+
+        if (!string.IsNullOrEmpty(room) && IsConnected)
+        {
+            try
+            {
+                await SendAsync(new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: room))
+                    .WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException)
+            {
+                CloseTransport();
+            }
         }
     }
 }

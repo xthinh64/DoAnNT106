@@ -20,7 +20,16 @@ public enum PacketType
     ERROR,
     STATE,
     CLOCK_EXPIRED,
-    RECOVERING
+    RECOVERING,
+
+    // --- THÊM MỚI CHO BẢNG XẾP HẠNG & CHẾ ĐỘ KHÁCH ---
+    GET_LEADERBOARD,    // Client yêu cầu lấy Top 5 Elo (GameMode = "CHESS", "CARO" hoặc "ALL")
+    LEADERBOARD_DATA,   // Server trả danh sách Top 5 về trong GamePacket.Leaderboard
+    GET_ACTIVE_ROOMS,   // Client yêu cầu danh sách phòng đang đấu
+    ACTIVE_ROOMS_DATA,  // Server trả danh sách phòng về trong GamePacket.Rooms
+    SPECTATE_ROOM,      // Client xin vào xem phòng (RoomId = mã phòng muốn xem)
+    SPECTATE_JOINED,    // Server xác nhận vào xem + gửi kèm MatchState hiện tại của bàn cờ
+    LEAVE_SPECTATE      // Khách rời khỏi phòng xem về sảnh
 }
 
 public sealed record GamePacket(
@@ -32,7 +41,9 @@ public sealed record GamePacket(
     long? ExpectedRevision = null,
     MatchState? State = null,
     string? QueueAttemptId = null,
-    PlayerProfile? Player = null
+    PlayerProfile? Player = null,
+    IReadOnlyList<LeaderboardEntry>? Leaderboard = null,
+    IReadOnlyList<ActiveRoomInfo>? Rooms = null
 );
 
 public sealed record MatchState(long Generation, long Revision, string Moves, int Turn,

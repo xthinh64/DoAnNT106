@@ -12,3 +12,30 @@ public interface IAuthService
 {
     Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct);
 }
+
+// Dữ liệu 1 người chơi trên bảng xếp hạng Top 5
+public sealed record LeaderboardEntry(
+    int Rank,
+    int UserId,
+    string Username,
+    string DisplayName,
+    int Elo,
+    string GameMode
+);
+
+// Thông tin tóm tắt của 1 phòng đang diễn ra để hiển thị ở sảnh
+public sealed record ActiveRoomInfo(
+    string RoomId,
+    string GameMode,   // "CHESS" hoặc "CARO"
+    string Player1,
+    int Player1Elo,
+    string Player2,
+    int Player2Elo,
+    int SpectatorCount
+);
+
+// Interface đọc bảng xếp hạng (MySqlAuthService sẽ implement interface này)
+public interface ILeaderboardReader
+{
+    Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(string gameMode, int limit = 5, CancellationToken ct = default);
+}

@@ -212,7 +212,7 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
             session.Elo = pending.Record.GameType == "CARO" ? session.Player.CaroElo : session.Player.ChessElo;
             var opponent = first ? pending.SecondSession : pending.FirstSession;
             await session.SendAsync(new GamePacket(PacketType.MATCH_FOUND, Sender: opponent?.Username ?? "Opponent",
-                RoomId: id, GameMode: pending.Record.GameType, Payload: $"{(first ? "FIRST" : "SECOND")}|{opponent?.Elo ?? 1200}|RESUME",
+                RoomId: id, GameMode: pending.Record.GameType, Payload: $"{(first ? "FIRST" : "SECOND")}|{opponent?.Elo ?? 600}|RESUME",
                 State: pending.ReclaimedState with { TurnStartedAt = Now, ObservedAt = Now }), ct);
             if (pending.FirstSession is null || pending.SecondSession is null)
                 await session.SendAsync(new GamePacket(PacketType.RECOVERING, RoomId: id, GameMode: pending.Record.GameType), ct);
@@ -248,7 +248,14 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
                     if (!await store.UpdateAsync(id, saved, aborted, ct)) return;
                 }
                 RemovePending(pending);
-                if (pending.Room is not null) rooms.RemoveClosedRoom(pending.Room);
+                if (pending.Room is not null)
+                {
+                    // Báo cho khách đang xem biết trận đã bị hủy để quay về sảnh
+                    await pending.Room.BroadcastToSpectatorsAsync(
+                        new GamePacket(PacketType.OPPONENT_LEFT, RoomId: id, GameMode: pending.Record.GameType,
+                            Payload: "Trận đấu đã kết thúc do người chơi rời trận."), ct);
+                    rooms.RemoveClosedRoom(pending.Room);
+                }   
                 foreach (var player in new[] { pending.FirstSession, pending.SecondSession })
                     if (player is not null) {
                         player.CurrentRoomId = "";
@@ -389,6 +396,7 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
                 RoomId = room.RoomId, GameMode = room.GameMode, Sender = sender.SessionId, State = null
             }, ct);
             await room.GetOpponent(sender).SendAsync(forwarded with { Sender = sender.Username }, ct);
+            await room.BroadcastToSpectatorsAsync(forwarded with { Sender = sender.Username }, ct);
         }
         catch (Exception ex) when (IsTransient(ex) && !ct.IsCancellationRequested)
         {
@@ -470,7 +478,7 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
             State: state with { ObservedAt = Now });
 
     private static Task PublishAsync(GameRoom room, GamePacket message, CancellationToken ct) =>
-        Task.WhenAll(room.Player1.SendAsync(message, ct), room.Player2.SendAsync(message, ct));
+        Task.WhenAll(room.Player1.SendAsync(message, ct), room.Player2.SendAsync(message, ct), room.BroadcastToSpectatorsAsync(message, ct));
 
     private static bool IsTransient(Exception ex) =>
         ex is IOException or SocketException or ObjectDisposedException or InvalidDataException or OperationCanceledException

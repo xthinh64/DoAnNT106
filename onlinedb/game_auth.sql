@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS UserGameStats (
     stat_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     game_type ENUM('CHESS', 'CARO') NOT NULL,
-    elo INT DEFAULT 1200,
+    elo INT DEFAULT 600,
     wins INT DEFAULT 0,
     losses INT DEFAULT 0,
     draws INT DEFAULT 0,

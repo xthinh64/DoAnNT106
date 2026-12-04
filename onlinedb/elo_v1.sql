@@ -9,7 +9,7 @@ ALTER TABLE UserGameStats ENGINE=InnoDB;
 ALTER TABLE OnlineMatches ENGINE=InnoDB;
 -- Unique (user_id,game_type) already exists in game_auth.sql.
 INSERT INTO UserGameStats(user_id,game_type,elo,wins,losses,draws)
-SELECT u.user_id, p.game_type,1200,0,0,0 FROM Users u
+SELECT u.user_id, p.game_type,600,0,0,0 FROM Users u
 CROSS JOIN (SELECT 'CHESS' AS game_type UNION ALL SELECT 'CARO') p
 LEFT JOIN UserGameStats s ON s.user_id=u.user_id AND s.game_type=p.game_type
 WHERE s.user_id IS NULL;
