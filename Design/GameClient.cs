@@ -244,7 +244,7 @@ public sealed class GameClient
 
                             var elos = (packet.Payload ?? "").Split('|');
                             int p1Elo = elos.Length > 0 && int.TryParse(elos[0], out int e1) ? e1 : 600;
-                            int p2Elo = elos.Length > 1 && int.TryParse(elos[1], out int e2) ? e2 : 600;
+                            int p2Elo = elos.Length > 1 && int.TryParse(elos[1], out int e2) ? e2 : 600; 
 
                             OnSpectateJoined?.Invoke(packet.RoomId, p1, p1Elo, p2, p2Elo, packet.GameMode, packet.State);
                             if (packet.State is { } currentState)

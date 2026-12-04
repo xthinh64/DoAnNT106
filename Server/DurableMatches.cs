@@ -212,7 +212,7 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
             session.Elo = pending.Record.GameType == "CARO" ? session.Player.CaroElo : session.Player.ChessElo;
             var opponent = first ? pending.SecondSession : pending.FirstSession;
             await session.SendAsync(new GamePacket(PacketType.MATCH_FOUND, Sender: opponent?.Username ?? "Opponent",
-                RoomId: id, GameMode: pending.Record.GameType, Payload: $"{(first ? "FIRST" : "SECOND")}|{opponent?.Elo ?? 1200}|RESUME",
+                RoomId: id, GameMode: pending.Record.GameType, Payload: $"{(first ? "FIRST" : "SECOND")}|{opponent?.Elo ?? 600}|RESUME",
                 State: pending.ReclaimedState with { TurnStartedAt = Now, ObservedAt = Now }), ct);
             if (pending.FirstSession is null || pending.SecondSession is null)
                 await session.SendAsync(new GamePacket(PacketType.RECOVERING, RoomId: id, GameMode: pending.Record.GameType), ct);

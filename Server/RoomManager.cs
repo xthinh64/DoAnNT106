@@ -8,7 +8,7 @@ public sealed class ClientSession
 {
     public string SessionId { get; } = Guid.NewGuid().ToString("N")[..8];
     public string Username { get; set; } = "Player";
-    public int Elo { get; set; } = 1200;
+    public int Elo { get; set; } = 600;
     public string CurrentRoomId { get; set; } = string.Empty;
     public TcpClient Tcp { get; }
     public Stream Stream { get; }
