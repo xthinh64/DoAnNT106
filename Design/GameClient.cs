@@ -176,7 +176,7 @@ public sealed class GameClient
                             MatchSide = isFirst ? 1 : 2;
                             CurrentMatchState = packet.State;
                             IsRecovering = false;
-                            int oppElo = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 1200;
+                            int oppElo = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 600;
                             OnMatchFound?.Invoke(packet.RoomId, packet.Sender, oppElo, isFirst, packet.GameMode);
                             if (packet.State is { } restored) OnMatchState?.Invoke(restored, "");
                             break;
@@ -243,8 +243,8 @@ public sealed class GameClient
                             string p2 = names.Length > 1 && !string.IsNullOrWhiteSpace(names[1]) ? names[1] : "Player 2";
 
                             var elos = (packet.Payload ?? "").Split('|');
-                            int p1Elo = elos.Length > 0 && int.TryParse(elos[0], out int e1) ? e1 : 1200;
-                            int p2Elo = elos.Length > 1 && int.TryParse(elos[1], out int e2) ? e2 : 1200;
+                            int p1Elo = elos.Length > 0 && int.TryParse(elos[0], out int e1) ? e1 : 600;
+                            int p2Elo = elos.Length > 1 && int.TryParse(elos[1], out int e2) ? e2 : 600;
 
                             OnSpectateJoined?.Invoke(packet.RoomId, p1, p1Elo, p2, p2Elo, packet.GameMode, packet.State);
                             if (packet.State is { } currentState)

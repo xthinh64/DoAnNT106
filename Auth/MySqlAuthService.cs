@@ -9,7 +9,7 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
     {
         await using var db = new MySqlConnection(connectionString);
         await db.OpenAsync(ct);
-        await using var command = new MySqlCommand("SELECT u.user_id,u.username,u.display_name,COALESCE(c.elo,1200),COALESCE(r.elo,1200) FROM Users u LEFT JOIN UserGameStats c ON c.user_id=u.user_id AND c.game_type='CHESS' LEFT JOIN UserGameStats r ON r.user_id=u.user_id AND r.game_type='CARO' WHERE u.user_id=@id", db);
+        await using var command = new MySqlCommand("SELECT u.user_id,u.username,u.display_name,COALESCE(c.elo,600),COALESCE(r.elo,600) FROM Users u LEFT JOIN UserGameStats c ON c.user_id=u.user_id AND c.game_type='CHESS' LEFT JOIN UserGameStats r ON r.user_id=u.user_id AND r.game_type='CARO' WHERE u.user_id=@id", db);
         command.Parameters.AddWithValue("@id", userId);
         await using var row = await command.ExecuteReaderAsync(ct);
         return await row.ReadAsync(ct) ? new PlayerProfile(row.GetInt32(0),row.GetString(1),row.IsDBNull(2) ? row.GetString(1) : row.GetString(2),row.GetInt32(3),row.GetInt32(4)) : null;
@@ -32,7 +32,7 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
           SELECT u.user_id,
                  u.username,
                  COALESCE(NULLIF(u.display_name, ''), u.username) AS display_name,
-                 GREATEST(COALESCE(c.elo, 1200), COALESCE(r.elo, 1200)) AS best_elo
+                 GREATEST(COALESCE(c.elo, 600), COALESCE(r.elo, 600)) AS best_elo
           FROM Users u
           LEFT JOIN UserGameStats c ON c.user_id = u.user_id AND c.game_type = 'CHESS'
           LEFT JOIN UserGameStats r ON r.user_id = u.user_id AND r.game_type = 'CARO'
@@ -43,7 +43,7 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
           SELECT u.user_id,
                  u.username,
                  COALESCE(NULLIF(u.display_name, ''), u.username) AS display_name,
-                 COALESCE(s.elo, 1200) AS elo
+                 COALESCE(s.elo, 600) AS elo
           FROM Users u
           LEFT JOIN UserGameStats s ON s.user_id = u.user_id AND s.game_type = @mode
           ORDER BY elo DESC, u.user_id ASC
@@ -110,7 +110,7 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
             stats.Parameters.AddWithValue("@id",id);
             await stats.ExecuteNonQueryAsync(ct);
             await transaction.CommitAsync(ct);
-            return new(true,"ok","Account created.",new PlayerProfile(id,username,display,1200,1200));
+            return new(true,"ok","Account created.",new PlayerProfile(id,username,display,600,600));
         }
         await using var select = new MySqlCommand("SELECT u.user_id,u.username,u.display_name,u.password_hash,c.elo,r.elo FROM Users u LEFT JOIN UserGameStats c ON c.user_id=u.user_id AND c.game_type='CHESS' LEFT JOIN UserGameStats r ON r.user_id=u.user_id AND r.game_type='CARO' WHERE u.username=@username",connection);
         select.Parameters.AddWithValue("@username",username);
@@ -121,7 +121,7 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
             return Failed();
         }
         var stored = reader.GetString(3);
-        var profile = new PlayerProfile(reader.GetInt32(0),reader.GetString(1),reader.IsDBNull(2) ? reader.GetString(1) : reader.GetString(2),reader.IsDBNull(4) ? 1200 : reader.GetInt32(4),reader.IsDBNull(5) ? 1200 : reader.GetInt32(5));
+        var profile = new PlayerProfile(reader.GetInt32(0),reader.GetString(1),reader.IsDBNull(2) ? reader.GetString(1) : reader.GetString(2),reader.IsDBNull(4) ? 600 : reader.GetInt32(4),reader.IsDBNull(5) ? 600 : reader.GetInt32(5));
         await reader.DisposeAsync();
         if (!stored.StartsWith("pbkdf2-", StringComparison.Ordinal))
         {
