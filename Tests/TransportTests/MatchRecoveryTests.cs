@@ -250,13 +250,32 @@ public sealed class MatchRecoveryTests
         var match = await MatchAndConfirmFirstMoveAsync(a, b, mode, firstMove, ct);
 
         bTcp.Dispose();
-        Assert.Equal(match.Id, (await ReadAsync(a, PacketType.RECOVERING, ct)).RoomId);
+        var recPacket = await ReadAsync(a, PacketType.RECOVERING, ct);
+        Assert.Equal(match.Id, recPacket.RoomId);
+        Assert.Contains("mất kết nối", recPacket.Payload);
+
+        using var lobbyTcp = new TcpClient();
+        using var lobby = await ConnectAsync(client, lobbyTcp, "observer", ct);
+        await GameWire.WriteAsync(lobby, new GamePacket(PacketType.GET_ACTIVE_ROOMS), ct);
+        var duringRecovery = await ReadAsync(lobby, PacketType.ACTIVE_ROOMS_DATA, ct);
+        Assert.True(Assert.Single(duringRecovery.Rooms!).IsRecovering);
+
         Assert.Null((await store.ReadAsync(match.Id, ct))?.Result);
         using var reconnectTcp = new TcpClient();
         using var reconnect = await ConnectAsync(client, reconnectTcp, "b", ct);
-        Assert.Equal(match.Id, (await ReadAsync(reconnect, PacketType.MATCH_FOUND, ct)).RoomId);
-        var resumed = (await ReadAsync(a, PacketType.STATE, ct)).State!;
-        Assert.Equal(resumed, (await ReadAsync(reconnect, PacketType.STATE, ct)).State);
+        var resumedMatch = await ReadAsync(reconnect, PacketType.MATCH_FOUND, ct);
+        Assert.Equal(match.Id, resumedMatch.RoomId);
+        Assert.EndsWith("|RESUME", resumedMatch.Payload);
+        var resumedPacketA = await ReadAsync(a, PacketType.STATE, ct);
+        var resumedPacketB = await ReadAsync(reconnect, PacketType.STATE, ct);
+        Assert.NotEmpty(resumedPacketA.Payload);
+        Assert.NotEmpty(resumedPacketB.Payload);
+        var resumed = resumedPacketA.State!;
+        Assert.Equal(resumed, resumedPacketB.State);
+
+        await GameWire.WriteAsync(lobby, new GamePacket(PacketType.GET_ACTIVE_ROOMS), ct);
+        var afterRecovery = await ReadAsync(lobby, PacketType.ACTIVE_ROOMS_DATA, ct);
+        Assert.False(Assert.Single(afterRecovery.Rooms!).IsRecovering);
         Assert.Equal(firstMove, resumed.Moves);
         var second = ReferenceEquals(match.Second, b) ? reconnect : a;
         await MoveAsync(second, match.Id, secondMove, resumed.Revision, ct);

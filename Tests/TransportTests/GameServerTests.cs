@@ -106,4 +106,61 @@ public class GameServerTests
         var reply = await GameWire.ReadAsync<GamePacket>(tls).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(PacketType.ERROR, reply?.Type);
     }
+
+    [Fact]
+    public async Task ActiveRoomsListTracksLiveMatchesSpectatorsAndRoomClosure()
+    {
+        using var cert = ClusterTests.Certificate();
+        var sessions = new GameSessions(new ClusterTests.Service());
+        await using var server = new GameServer(IPAddress.Loopback, cert, sessions, 0);
+        server.Start();
+
+        using var tcpA = new TcpClient();
+        using var tcpB = new TcpClient();
+        using var tcpC = new TcpClient();
+        await tcpA.ConnectAsync(IPAddress.Loopback, server.Port);
+        await tcpB.ConnectAsync(IPAddress.Loopback, server.Port);
+        await tcpC.ConnectAsync(IPAddress.Loopback, server.Port);
+        await using var a = await Connect(tcpA, cert, sessions, "Alice");
+        await using var b = await Connect(tcpB, cert, sessions, "Bob");
+        await using var c = await Connect(tcpC, cert, sessions, "Charlie");
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.GET_ACTIVE_ROOMS));
+        var initialRooms = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PacketType.ACTIVE_ROOMS_DATA, initialRooms?.Type);
+        Assert.Empty(initialRooms!.Rooms!);
+
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.FIND_MATCH, "Alice", GameMode: "CHESS"));
+        await GameWire.WriteAsync(b, new GamePacket(PacketType.FIND_MATCH, "Bob", GameMode: "CHESS"));
+        var matchedA = await GameWire.ReadAsync<GamePacket>(a).WaitAsync(TimeSpan.FromSeconds(5));
+        await GameWire.ReadAsync<GamePacket>(b).WaitAsync(TimeSpan.FromSeconds(5));
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.GET_ACTIVE_ROOMS));
+        var activeReply = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PacketType.ACTIVE_ROOMS_DATA, activeReply?.Type);
+        var roomInfo = Assert.Single(activeReply!.Rooms!);
+        Assert.Equal(matchedA!.RoomId, roomInfo.RoomId);
+        Assert.Equal("CHESS", roomInfo.GameMode);
+        Assert.Equal(0, roomInfo.SpectatorCount);
+        Assert.False(roomInfo.IsRecovering);
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.SPECTATE_ROOM, RoomId: roomInfo.RoomId));
+        var joined = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PacketType.SPECTATE_JOINED, joined?.Type);
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.GET_ACTIVE_ROOMS));
+        var withSpec = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Assert.Single(withSpec!.Rooms!).SpectatorCount);
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: roomInfo.RoomId));
+        var leftSpec = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PacketType.LEAVE_SPECTATE, leftSpec?.Type);
+
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.LEAVE_ROOM, "Alice", roomInfo.RoomId));
+        await GameWire.ReadAsync<GamePacket>(b).WaitAsync(TimeSpan.FromSeconds(5));
+
+        await GameWire.WriteAsync(c, new GamePacket(PacketType.GET_ACTIVE_ROOMS));
+        var afterClose = await GameWire.ReadAsync<GamePacket>(c).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(afterClose!.Rooms!);
+    }
 }

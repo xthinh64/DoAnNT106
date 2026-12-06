@@ -31,7 +31,8 @@ public sealed record ActiveRoomInfo(
     int Player1Elo,
     string Player2,
     int Player2Elo,
-    int SpectatorCount
+    int SpectatorCount,
+    bool IsRecovering = false
 );
 
 // Interface đọc bảng xếp hạng (MySqlAuthService sẽ implement interface này)

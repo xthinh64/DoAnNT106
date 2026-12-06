@@ -44,6 +44,14 @@ namespace OnlineChessGame
             this.lblQueueTimer = new System.Windows.Forms.Label();
             this.pbQueue = new System.Windows.Forms.ProgressBar();
             this.btnCancelQueue = new System.Windows.Forms.Button();
+            this.lblRoomsHeader = new System.Windows.Forms.Label();
+            this.lblRoomsStatus = new System.Windows.Forms.Label();
+            this.btnReconnectLobby = new System.Windows.Forms.Button();
+            this.btnRefreshRooms = new System.Windows.Forms.Button();
+            this.btnSpectateRoom = new System.Windows.Forms.Button();
+            this.cardRooms = new System.Windows.Forms.Panel();
+            this.dgvActiveRooms = new System.Windows.Forms.DataGridView();
+            this.lblRoomsEmpty = new System.Windows.Forms.Label();
             this.lblGuideHeader = new System.Windows.Forms.Label();
             this.cardGuide = new System.Windows.Forms.Panel();
             this.lblGuideTitle = new System.Windows.Forms.Label();
@@ -55,6 +63,8 @@ namespace OnlineChessGame
             this.cardCaro.SuspendLayout();
             this.pnlTagCaro.SuspendLayout();
             this.queuePanel.SuspendLayout();
+            this.cardRooms.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvActiveRooms)).BeginInit();
             this.SuspendLayout();
             //
             // header
@@ -153,7 +163,7 @@ namespace OnlineChessGame
             this.lblModeHeader.AutoSize = true;
             this.lblModeHeader.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.lblModeHeader.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
-            this.lblModeHeader.Location = new System.Drawing.Point(28, 112);
+            this.lblModeHeader.Location = new System.Drawing.Point(28, 104);
             this.lblModeHeader.Name = "lblModeHeader";
             this.lblModeHeader.Size = new System.Drawing.Size(189, 20);
             this.lblModeHeader.TabIndex = 1;
@@ -167,9 +177,9 @@ namespace OnlineChessGame
             this.cardChess.Controls.Add(this.lblDescChess);
             this.cardChess.Controls.Add(this.lblTitleChess);
             this.cardChess.Controls.Add(this.pnlTagChess);
-            this.cardChess.Location = new System.Drawing.Point(28, 148);
+            this.cardChess.Location = new System.Drawing.Point(28, 134);
             this.cardChess.Name = "cardChess";
-            this.cardChess.Size = new System.Drawing.Size(516, 268);
+            this.cardChess.Size = new System.Drawing.Size(516, 244);
             this.cardChess.TabIndex = 2;
             //
             // pnlTagChess
@@ -222,7 +232,7 @@ namespace OnlineChessGame
             this.btnSoloChess.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSoloChess.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.btnSoloChess.ForeColor = System.Drawing.Color.White;
-            this.btnSoloChess.Location = new System.Drawing.Point(24, 190);
+            this.btnSoloChess.Location = new System.Drawing.Point(24, 174);
             this.btnSoloChess.Name = "btnSoloChess";
             this.btnSoloChess.Size = new System.Drawing.Size(224, 48);
             this.btnSoloChess.TabIndex = 3;
@@ -238,7 +248,7 @@ namespace OnlineChessGame
             this.btnRankedChess.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnRankedChess.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.btnRankedChess.ForeColor = System.Drawing.Color.White;
-            this.btnRankedChess.Location = new System.Drawing.Point(260, 190);
+            this.btnRankedChess.Location = new System.Drawing.Point(260, 174);
             this.btnRankedChess.Name = "btnRankedChess";
             this.btnRankedChess.Size = new System.Drawing.Size(232, 48);
             this.btnRankedChess.TabIndex = 4;
@@ -254,9 +264,9 @@ namespace OnlineChessGame
             this.cardCaro.Controls.Add(this.lblDescCaro);
             this.cardCaro.Controls.Add(this.lblTitleCaro);
             this.cardCaro.Controls.Add(this.pnlTagCaro);
-            this.cardCaro.Location = new System.Drawing.Point(568, 148);
+            this.cardCaro.Location = new System.Drawing.Point(568, 134);
             this.cardCaro.Name = "cardCaro";
-            this.cardCaro.Size = new System.Drawing.Size(524, 268);
+            this.cardCaro.Size = new System.Drawing.Size(524, 244);
             this.cardCaro.TabIndex = 3;
             //
             // pnlTagCaro
@@ -309,7 +319,7 @@ namespace OnlineChessGame
             this.btnSoloCaro.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSoloCaro.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.btnSoloCaro.ForeColor = System.Drawing.Color.White;
-            this.btnSoloCaro.Location = new System.Drawing.Point(24, 190);
+            this.btnSoloCaro.Location = new System.Drawing.Point(24, 174);
             this.btnSoloCaro.Name = "btnSoloCaro";
             this.btnSoloCaro.Size = new System.Drawing.Size(224, 48);
             this.btnSoloCaro.TabIndex = 3;
@@ -325,7 +335,7 @@ namespace OnlineChessGame
             this.btnRankedCaro.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnRankedCaro.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.btnRankedCaro.ForeColor = System.Drawing.Color.White;
-            this.btnRankedCaro.Location = new System.Drawing.Point(260, 190);
+            this.btnRankedCaro.Location = new System.Drawing.Point(260, 174);
             this.btnRankedCaro.Name = "btnRankedCaro";
             this.btnRankedCaro.Size = new System.Drawing.Size(232, 48);
             this.btnRankedCaro.TabIndex = 4;
@@ -340,9 +350,9 @@ namespace OnlineChessGame
             this.queuePanel.Controls.Add(this.pbQueue);
             this.queuePanel.Controls.Add(this.lblQueueTimer);
             this.queuePanel.Controls.Add(this.lblQueueStatus);
-            this.queuePanel.Location = new System.Drawing.Point(28, 476);
+            this.queuePanel.Location = new System.Drawing.Point(28, 428);
             this.queuePanel.Name = "queuePanel";
-            this.queuePanel.Size = new System.Drawing.Size(1064, 160);
+            this.queuePanel.Size = new System.Drawing.Size(1064, 196);
             this.queuePanel.TabIndex = 4;
             this.queuePanel.Visible = false;
             //
@@ -393,12 +403,132 @@ namespace OnlineChessGame
             this.btnCancelQueue.UseVisualStyleBackColor = false;
             this.btnCancelQueue.Click += new System.EventHandler(this.BtnCancelQueue_Click);
             //
+            // lblRoomsHeader
+            //
+            this.lblRoomsHeader.AutoSize = true;
+            this.lblRoomsHeader.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
+            this.lblRoomsHeader.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
+            this.lblRoomsHeader.Location = new System.Drawing.Point(28, 398);
+            this.lblRoomsHeader.Name = "lblRoomsHeader";
+            this.lblRoomsHeader.Size = new System.Drawing.Size(250, 20);
+            this.lblRoomsHeader.TabIndex = 7;
+            this.lblRoomsHeader.Text = "PHÒNG CHƠI ĐANG HOẠT ĐỘNG";
+            //
+            // lblRoomsStatus
+            //
+            this.lblRoomsStatus.AutoSize = false;
+            this.lblRoomsStatus.AutoEllipsis = true;
+            this.lblRoomsStatus.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.lblRoomsStatus.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
+            this.lblRoomsStatus.Location = new System.Drawing.Point(286, 398);
+            this.lblRoomsStatus.Name = "lblRoomsStatus";
+            this.lblRoomsStatus.Size = new System.Drawing.Size(386, 22);
+            this.lblRoomsStatus.TabIndex = 8;
+            this.lblRoomsStatus.Text = "Chưa kết nối máy chủ";
+            this.lblRoomsStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
+            // btnReconnectLobby
+            //
+            this.btnReconnectLobby.BackColor = System.Drawing.Color.FromArgb(217, 119, 6);
+            this.btnReconnectLobby.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnReconnectLobby.FlatAppearance.BorderSize = 0;
+            this.btnReconnectLobby.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnReconnectLobby.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnReconnectLobby.ForeColor = System.Drawing.Color.White;
+            this.btnReconnectLobby.Location = new System.Drawing.Point(680, 392);
+            this.btnReconnectLobby.Name = "btnReconnectLobby";
+            this.btnReconnectLobby.Size = new System.Drawing.Size(136, 30);
+            this.btnReconnectLobby.TabIndex = 9;
+            this.btnReconnectLobby.Text = "Kết nối lại";
+            this.btnReconnectLobby.UseVisualStyleBackColor = false;
+            this.btnReconnectLobby.Visible = false;
+            this.btnReconnectLobby.Click += new System.EventHandler(this.BtnReconnectLobby_Click);
+            //
+            // btnRefreshRooms
+            //
+            this.btnRefreshRooms.BackColor = System.Drawing.Color.FromArgb(224, 238, 255);
+            this.btnRefreshRooms.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnRefreshRooms.FlatAppearance.BorderSize = 0;
+            this.btnRefreshRooms.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnRefreshRooms.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnRefreshRooms.ForeColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnRefreshRooms.Location = new System.Drawing.Point(824, 392);
+            this.btnRefreshRooms.Name = "btnRefreshRooms";
+            this.btnRefreshRooms.Size = new System.Drawing.Size(118, 30);
+            this.btnRefreshRooms.TabIndex = 10;
+            this.btnRefreshRooms.Text = "Làm mới";
+            this.btnRefreshRooms.UseVisualStyleBackColor = false;
+            this.btnRefreshRooms.Click += new System.EventHandler(this.BtnRefreshRooms_Click);
+            //
+            // btnSpectateRoom
+            //
+            this.btnSpectateRoom.BackColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnSpectateRoom.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSpectateRoom.Enabled = false;
+            this.btnSpectateRoom.FlatAppearance.BorderSize = 0;
+            this.btnSpectateRoom.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSpectateRoom.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnSpectateRoom.ForeColor = System.Drawing.Color.White;
+            this.btnSpectateRoom.Location = new System.Drawing.Point(950, 392);
+            this.btnSpectateRoom.Name = "btnSpectateRoom";
+            this.btnSpectateRoom.Size = new System.Drawing.Size(142, 30);
+            this.btnSpectateRoom.TabIndex = 11;
+            this.btnSpectateRoom.Text = "Vào xem phòng";
+            this.btnSpectateRoom.UseVisualStyleBackColor = false;
+            this.btnSpectateRoom.Click += new System.EventHandler(this.BtnSpectateRoom_Click);
+            //
+            // cardRooms
+            //
+            this.cardRooms.BackColor = System.Drawing.Color.White;
+            this.cardRooms.Controls.Add(this.lblRoomsEmpty);
+            this.cardRooms.Controls.Add(this.dgvActiveRooms);
+            this.cardRooms.Location = new System.Drawing.Point(28, 428);
+            this.cardRooms.Name = "cardRooms";
+            this.cardRooms.Size = new System.Drawing.Size(1064, 196);
+            this.cardRooms.TabIndex = 12;
+            //
+            // dgvActiveRooms
+            //
+            this.dgvActiveRooms.AllowUserToAddRows = false;
+            this.dgvActiveRooms.AllowUserToDeleteRows = false;
+            this.dgvActiveRooms.AllowUserToResizeRows = false;
+            this.dgvActiveRooms.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
+            this.dgvActiveRooms.BackgroundColor = System.Drawing.Color.White;
+            this.dgvActiveRooms.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.dgvActiveRooms.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.SingleHorizontal;
+            this.dgvActiveRooms.ColumnHeadersHeight = 34;
+            this.dgvActiveRooms.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            this.dgvActiveRooms.EnableHeadersVisualStyles = false;
+            this.dgvActiveRooms.Location = new System.Drawing.Point(14, 10);
+            this.dgvActiveRooms.MultiSelect = false;
+            this.dgvActiveRooms.Name = "dgvActiveRooms";
+            this.dgvActiveRooms.ReadOnly = true;
+            this.dgvActiveRooms.RowHeadersVisible = false;
+            this.dgvActiveRooms.RowTemplate.Height = 32;
+            this.dgvActiveRooms.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.dgvActiveRooms.Size = new System.Drawing.Size(1036, 176);
+            this.dgvActiveRooms.TabIndex = 0;
+            this.dgvActiveRooms.SelectionChanged += new System.EventHandler(this.DgvActiveRooms_SelectionChanged);
+            this.dgvActiveRooms.CellDoubleClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvActiveRooms_CellDoubleClick);
+            //
+            // lblRoomsEmpty
+            //
+            this.lblRoomsEmpty.BackColor = System.Drawing.Color.White;
+            this.lblRoomsEmpty.Font = new System.Drawing.Font("Segoe UI", 10F);
+            this.lblRoomsEmpty.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
+            this.lblRoomsEmpty.Location = new System.Drawing.Point(14, 46);
+            this.lblRoomsEmpty.Name = "lblRoomsEmpty";
+            this.lblRoomsEmpty.Size = new System.Drawing.Size(1036, 136);
+            this.lblRoomsEmpty.TabIndex = 1;
+            this.lblRoomsEmpty.Text = "Hiện chưa có phòng chơi nào đang hoạt động.";
+            this.lblRoomsEmpty.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            //
             // lblGuideHeader
             //
             this.lblGuideHeader.AutoSize = true;
             this.lblGuideHeader.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.lblGuideHeader.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
-            this.lblGuideHeader.Location = new System.Drawing.Point(28, 440);
+            this.lblGuideHeader.Location = new System.Drawing.Point(28, 636);
             this.lblGuideHeader.Name = "lblGuideHeader";
             this.lblGuideHeader.Size = new System.Drawing.Size(206, 20);
             this.lblGuideHeader.TabIndex = 5;
@@ -407,29 +537,35 @@ namespace OnlineChessGame
             // cardGuide
             //
             this.cardGuide.BackColor = System.Drawing.Color.White;
-            this.cardGuide.Location = new System.Drawing.Point(28, 476);
+            this.cardGuide.Location = new System.Drawing.Point(28, 662);
             this.cardGuide.Name = "cardGuide";
-            this.cardGuide.Size = new System.Drawing.Size(1064, 132);
+            this.cardGuide.Size = new System.Drawing.Size(1064, 82);
             this.cardGuide.TabIndex = 6;
             //
             // Guide
             this.cardGuide.Controls.Add(this.lblGuideTitle);
             this.cardGuide.Controls.Add(this.lblGuideBody);
-            this.lblGuideTitle.Location = new System.Drawing.Point(24, 20);
-            this.lblGuideTitle.Size = new System.Drawing.Size(1016, 28);
-            this.lblGuideTitle.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold);
+            this.lblGuideTitle.Location = new System.Drawing.Point(24, 10);
+            this.lblGuideTitle.Size = new System.Drawing.Size(1016, 24);
+            this.lblGuideTitle.Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold);
             this.lblGuideTitle.Text = "Luyện tập hoặc thách đấu — chọn nhịp chơi của bạn";
-            this.lblGuideBody.Location = new System.Drawing.Point(24, 56);
-            this.lblGuideBody.Size = new System.Drawing.Size(1016, 56);
-            this.lblGuideBody.Font = new System.Drawing.Font("Segoe UI", 10F);
-            this.lblGuideBody.Text = "Chơi với máy: engine chạy trên máy của bạn. Online: cần kết nối game server.\r\nKết quả và Elo hiện chưa được lưu; lịch sử thi đấu sẽ xuất hiện khi server hỗ trợ.";
+            this.lblGuideBody.Location = new System.Drawing.Point(24, 36);
+            this.lblGuideBody.Size = new System.Drawing.Size(1016, 38);
+            this.lblGuideBody.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.lblGuideBody.Text = "Chơi với máy: engine chạy trên máy của bạn. Online: cần kết nối game server.";
             // DashboardForm
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(243, 245, 249);
-            this.ClientSize = new System.Drawing.Size(1120, 672);
+            this.ClientSize = new System.Drawing.Size(1120, 760);
             this.Controls.Add(this.queuePanel);
+            this.Controls.Add(this.cardRooms);
+            this.Controls.Add(this.btnSpectateRoom);
+            this.Controls.Add(this.btnRefreshRooms);
+            this.Controls.Add(this.btnReconnectLobby);
+            this.Controls.Add(this.lblRoomsStatus);
+            this.Controls.Add(this.lblRoomsHeader);
             this.Controls.Add(this.cardGuide);
             this.Controls.Add(this.lblGuideHeader);
             this.Controls.Add(this.cardCaro);
@@ -452,6 +588,8 @@ namespace OnlineChessGame
             this.cardCaro.PerformLayout();
             this.pnlTagCaro.ResumeLayout(false);
             this.queuePanel.ResumeLayout(false);
+            this.cardRooms.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.dgvActiveRooms)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
         }
@@ -485,6 +623,14 @@ namespace OnlineChessGame
         private System.Windows.Forms.Label lblQueueTimer;
         private System.Windows.Forms.ProgressBar pbQueue;
         private System.Windows.Forms.Button btnCancelQueue;
+        private System.Windows.Forms.Label lblRoomsHeader;
+        private System.Windows.Forms.Label lblRoomsStatus;
+        private System.Windows.Forms.Button btnReconnectLobby;
+        private System.Windows.Forms.Button btnRefreshRooms;
+        private System.Windows.Forms.Button btnSpectateRoom;
+        private System.Windows.Forms.Panel cardRooms;
+        private System.Windows.Forms.DataGridView dgvActiveRooms;
+        private System.Windows.Forms.Label lblRoomsEmpty;
         private System.Windows.Forms.Label lblGuideHeader;
         private System.Windows.Forms.Panel cardGuide;
         private System.Windows.Forms.Label lblGuideTitle;

@@ -76,6 +76,12 @@ public sealed class ChessGameState
     public static (int Row, int Column) SquareToCoordinates(ReadOnlySpan<char> square) =>
         (8 - (square[1] - '0'), square[0] - 'a');
 
+    public static (int DisplayRow, int DisplayColumn) BoardToDisplay(int row, int column, bool flipped) =>
+        flipped ? (7 - row, 7 - column) : (row, column);
+
+    public static (int Row, int Column) DisplayToBoard(int displayRow, int displayColumn, bool flipped) =>
+        flipped ? (7 - displayRow, 7 - displayColumn) : (displayRow, displayColumn);
+
     private static string ToUci(Move move)
     {
         string value = $"{move.OriginalPosition}{move.NewPosition}".ToLowerInvariant();

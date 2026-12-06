@@ -51,5 +51,23 @@ class ClientReconnectTests(unittest.TestCase):
         self.assertIn('if ($LASTEXITCODE -ne 0)', source)
         self.assertIn('name: client-recovery-smoke-${{ github.sha }}', source)
 
+    def test_black_board_flip_and_reconnect_notifications_and_active_rooms_table(self):
+        chess = (ROOT / 'Design/ChessBoardForm.cs').read_text()
+        caro = (ROOT / 'Design/CaroBoardForm.cs').read_text()
+        dashboard = (ROOT / 'Design/DashboardForm.cs').read_text()
+        client = (ROOT / 'Design/GameClient.cs').read_text()
+        self.assertIn('IsBoardFlipped', chess)
+        self.assertIn('ChessGameState.BoardToDisplay', chess)
+        self.assertIn('ChessGameState.DisplayToBoard', chess)
+        for board in [chess, caro]:
+            self.assertIn('OnlineMatchResumed', board)
+            self.assertIn('btnReconnect', board)
+            self.assertIn('RecoveryStatusMessage', board)
+        self.assertIn('TriggerReconnectNow', client)
+        self.assertIn('dgvActiveRooms', dashboard)
+        self.assertIn('RequestActiveRoomsAsync', dashboard)
+        self.assertIn('OnActiveRoomsReceived', dashboard)
+        self.assertIn('OnSpectateJoined', dashboard)
+
 if __name__ == '__main__':
     unittest.main()
