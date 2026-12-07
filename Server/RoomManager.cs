@@ -268,7 +268,8 @@ public sealed class RoomManager
                 Player1Elo: r.Player1.Elo,
                 Player2: r.Player2.Username,
                 Player2Elo: r.Player2.Elo,
-                SpectatorCount: r.SpectatorCount
+                SpectatorCount: r.SpectatorCount,
+                IsRecovering: r.Recovering
             ))
             .ToArray();
     }

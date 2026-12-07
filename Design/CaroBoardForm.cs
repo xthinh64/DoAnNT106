@@ -19,6 +19,9 @@ namespace OnlineChessGame
         private bool gameOver = false;
         private bool isSolo = true;
         private bool isFirstPlayer = true;
+        private bool isSpectating = false;
+        private bool localDisconnected = false;
+        private string lastRecoveryNotice = string.Empty;
         private bool onlineDetached;
         private MatchState? onlineState;
         private long clockSampleAt;
@@ -59,17 +62,19 @@ namespace OnlineChessGame
             };
         }
 
-        public CaroBoardForm(string p1, int elo1, string p2, int elo2, bool isSolo, bool isFirstPlayer = true) : this()
+        public CaroBoardForm(string p1, int elo1, string p2, int elo2, bool isSolo, bool isFirstPlayer = true, bool isSpectating = false) : this()
         {
             this.p1Name = p1;
             this.p1Elo = elo1;
             this.p2Name = p2;
             this.p2Elo = elo2;
             this.isSolo = isSolo;
-            this.isFirstPlayer = isFirstPlayer;
-            isPlayerTurn = isFirstPlayer;
+            this.isSpectating = !isSolo && isSpectating;
+            this.isFirstPlayer = this.isSpectating || isFirstPlayer;
+            isPlayerTurn = this.isFirstPlayer;
 
             UpdatePlayerHeaders();
+            UpdateOnlineActionControls();
             if (isSolo)
             {
                 StartGameTimer();
@@ -87,10 +92,19 @@ namespace OnlineChessGame
             UpdatePlayerHeaders();
             ApplyCardRegions();
             btnDraw.Text = isSolo ? "Ván mới" : "Cầu hòa";
-            txtChat.Enabled = btnSend.Enabled = !isSolo;
             lblChatTitle.Text = isSolo ? "Nhật ký ván cờ" : "Trò chuyện";
-            AddChatMessage("He thong", "Nối từ 5 quân ngang, dọc hoặc chéo để thắng.");
-            if (!isSolo && GameClient.Instance.CurrentMatchState is { } state) ApplyOnlineState(state, "");
+            UpdateOnlineActionControls();
+            if (isSpectating)
+                AddChatMessage("Hệ thống", $"Đang xem trực tiếp ván Caro: {p1Name} (X) vs {p2Name} (O).");
+            else if (!isSolo && GameClient.Instance.IsResumedMatch)
+                AddChatMessage("Hệ thống", "Đã khôi phục kết nối — bạn đã trở lại phòng chơi! Thế cờ và đồng hồ được giữ nguyên.");
+            else
+                AddChatMessage("He thong", "Nối từ 5 quân ngang, dọc hoặc chéo để thắng.");
+            if (!isSolo)
+            {
+                if (GameClient.Instance.CurrentMatchState is { } state) ApplyOnlineState(state, "");
+                if (GameClient.Instance.IsRecovering) ShowRecoveringStatus(GameClient.Instance.RecoveryStatusMessage);
+            }
             if (isSolo) AddChatMessage("He thong", "Engine chạy cục bộ: ưu tiên thắng, chặn và tạo thế cờ.");
         }
 
@@ -134,6 +148,7 @@ namespace OnlineChessGame
 
             btnDraw.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnDraw.Width, btnDraw.Height), 8));
             btnSurr.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSurr.Width, btnSurr.Height), 8));
+            btnReconnect.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnReconnect.Width, btnReconnect.Height), 8));
             btnLeave.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnLeave.Width, btnLeave.Height), 8));
             btnThemeToggle.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnThemeToggle.Width, btnThemeToggle.Height), 8));
             btnSend.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSend.Width, btnSend.Height), 6));
@@ -168,6 +183,8 @@ namespace OnlineChessGame
 
             btnLeave.BackColor = ThemeColors.Primary;
             btnLeave.ForeColor = ThemeColors.TextOnPrimary;
+            btnReconnect.BackColor = ThemeColors.Warning;
+            btnReconnect.ForeColor = Color.White;
             btnSend.BackColor = ThemeColors.Primary;
             btnSend.ForeColor = ThemeColors.TextOnPrimary;
 
@@ -288,7 +305,7 @@ namespace OnlineChessGame
         private void BoardPanel_Click(object? sender, MouseEventArgs e)
         {
             boardPanel.Focus();
-            if (gameOver || !isPlayerTurn || !isSolo && (onlineState is null || GameClient.Instance.IsRecovering)) return;
+            if (isSpectating || gameOver || !isPlayerTurn || !isSolo && (localDisconnected || onlineState is null || GameClient.Instance.IsRecovering)) return;
 
             int col = (int)Math.Round((double)(e.X - MARGIN) / CELL);
             int row = (int)Math.Round((double)(e.Y - MARGIN) / CELL);
@@ -402,6 +419,28 @@ namespace OnlineChessGame
                 lblTurn.ForeColor = ThemeColors.Primary;
                 return;
             }
+            if (!isSolo && localDisconnected)
+            {
+                int rem = GameClient.Instance.ReconnectRemainingSeconds;
+                lblTurn.Text = rem > 0
+                    ? $"Mất kết nối · Tự nối lại phòng ({rem}s)…"
+                    : "Mất kết nối · Đang nối lại (90 giây)…";
+                lblTurn.BackColor = ThemeColors.Warning;
+                lblTurn.ForeColor = Color.White;
+                return;
+            }
+            if (!isSolo && GameClient.Instance.IsRecovering)
+            {
+                ShowRecoveringBannerOnly(GameClient.Instance.RecoveryStatusMessage);
+                return;
+            }
+            if (isSpectating)
+            {
+                lblTurn.Text = isPlayerTurn ? $"Lượt của {p1Name} · X" : $"Lượt của {p2Name} · O";
+                lblTurn.BackColor = isPlayerTurn ? ThemeColors.PrimaryLight : ThemeColors.SurfaceAlt;
+                lblTurn.ForeColor = isPlayerTurn ? ThemeColors.Primary : ThemeColors.TextSecondary;
+                return;
+            }
             if (isPlayerTurn)
             {
                 lblTurn.Text = $"Lượt của bạn · {(isFirstPlayer ? "X" : "O")}";
@@ -420,12 +459,14 @@ namespace OnlineChessGame
         {
             if (gameOver) return;
             gameOver = true;
+            localDisconnected = false;
             outcome = message;
             gameTimer?.Stop();
             botDelay?.Stop();
             btnSurr.Enabled = false;
+            UpdateOnlineActionControls();
             UpdateTurnBanner();
-            AddChatMessage("He thong", message);
+            AddChatMessage("Hệ thống", message);
         }
 
         private void SendChat()
@@ -441,7 +482,7 @@ namespace OnlineChessGame
         public void AddChatMessage(string sender, string message)
         {
             rtbChat.SelectionFont = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            rtbChat.SelectionColor = sender == "He thong" ? ThemeColors.Accent : ThemeColors.Primary;
+            rtbChat.SelectionColor = sender is "He thong" or "Hệ thống" ? ThemeColors.Accent : ThemeColors.Primary;
             rtbChat.AppendText($"{sender}: ");
 
             rtbChat.SelectionFont = ThemeColors.FontChat;
@@ -475,13 +516,14 @@ namespace OnlineChessGame
                 if (!isFirstPlayer) ScheduleBotMove();
                 return;
             }
-            if (gameOver) return;
+            if (isSpectating || gameOver || localDisconnected || GameClient.Instance.IsRecovering) return;
             OnDrawRequest?.Invoke();
-            AddChatMessage("He thong", "Ban da gui loi de nghi cau hoa.");
+            AddChatMessage("Hệ thống", "Bạn đã gửi lời đề nghị cầu hòa.");
         }
 
         private void BtnSurr_Click(object? sender, EventArgs e)
         {
+            if (isSpectating || gameOver || (!isSolo && (localDisconnected || GameClient.Instance.IsRecovering))) return;
             var confirm = MessageBox.Show("Ban co chac chan muon dau hang van co Caro nay?", "Xac nhan",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm == DialogResult.Yes)
@@ -491,6 +533,14 @@ namespace OnlineChessGame
             }
         }
 
+        private void BtnReconnect_Click(object? sender, EventArgs e)
+        {
+            if (isSolo || gameOver) return;
+            lblTurn.Text = "Đang thử kết nối lại phòng chơi…";
+            AddChatMessage("Hệ thống", "Đang chủ động kết nối lại tới máy chủ…");
+            GameClient.Instance.TriggerReconnectNow(p1Name);
+        }
+
         private async void BtnLeave_Click(object? sender, EventArgs e)
         {
             btnLeave.Enabled = false;
@@ -498,7 +548,9 @@ namespace OnlineChessGame
             gameTimer?.Stop();
             await LeaveOnlineGameAsync();
             if (IsDisposed) return;
-            Program.Context.SwitchTo(new DashboardForm(p1Name, p1Elo));
+            string lobbyUser = AuthConnection.Player?.Username ?? p1Name;
+            int lobbyElo = AuthConnection.Player?.ChessElo ?? p1Elo;
+            Program.Context.SwitchTo(new DashboardForm(lobbyUser, lobbyElo));
         }
 
         private void BtnSend_Click(object? sender, EventArgs e)
@@ -539,6 +591,7 @@ namespace OnlineChessGame
             OnChatSent += message => _ = SendOnlineAsync(PacketType.CHAT, message);
             OnSurrender += () => _ = SendOnlineAsync(PacketType.SURRENDER);
             OnDrawRequest += () => _ = SendOnlineAsync(PacketType.DRAW_REQUEST);
+            GameClient.Instance.OnMatchFound += OnlineMatchResumed;
             GameClient.Instance.OnMoveReceived += OnlineMoveReceived;
             GameClient.Instance.OnChatReceived += OnlineChatReceived;
             GameClient.Instance.OnSurrenderReceived += OnlineSurrenderReceived;
@@ -549,6 +602,7 @@ namespace OnlineChessGame
             GameClient.Instance.OnRecoveryFailed += RecoveryFailed;
             GameClient.Instance.OnMatchState += OnlineStateReceived;
             GameClient.Instance.OnRecovering += OnlineRecovering;
+            GameClient.Instance.OnSpectateLeft += OnlineSpectateLeft;
             gameTimer = new System.Windows.Forms.Timer { Interval = 250 };
             gameTimer.Tick += (_, _) => UpdateOnlineClocks();
             gameTimer.Start();
@@ -577,7 +631,92 @@ namespace OnlineChessGame
         });
         private void OnlineChatReceived(string sender, string message) => RunOnUi(() => AddChatMessage(sender, message));
         private void OnlineStateReceived(MatchState state, string message) => RunOnUi(() => ApplyOnlineState(state, message));
-        private void OnlineRecovering() => RunOnUi(() => lblTurn.Text = "Đang chuyển worker…");
+        private void OnlineRecovering() => RunOnUi(() => ShowRecoveringStatus(GameClient.Instance.RecoveryStatusMessage));
+
+        private void OnlineMatchResumed(string roomId, string opponent, int oppElo, bool isFirst, string gameMode) => RunOnUi(() =>
+        {
+            if (gameOver || isSpectating || roomId != GameClient.Instance.CurrentRoomId) return;
+            if (!string.IsNullOrWhiteSpace(opponent) && opponent != "Opponent")
+            {
+                p2Name = opponent;
+                p2Elo = oppElo;
+                UpdatePlayerHeaders();
+            }
+            if (localDisconnected)
+            {
+                localDisconnected = false;
+                lastRecoveryNotice = string.Empty;
+                UpdateOnlineActionControls();
+                AddChatMessage("Hệ thống", "Đã kết nối lại phòng chơi thành công! Đang đồng bộ ván đấu…");
+            }
+        });
+
+        private void OnlineSpectateLeft() => RunOnUi(() =>
+        {
+            if (!isSpectating || onlineDetached) return;
+            onlineDetached = true;
+            DetachOnlineEvents();
+            gameTimer?.Stop();
+            string lobbyUser = AuthConnection.Player?.Username ?? p1Name;
+            int lobbyElo = AuthConnection.Player?.ChessElo ?? p1Elo;
+            Program.Context.SwitchTo(new DashboardForm(lobbyUser, lobbyElo));
+        });
+
+        private void ShowRecoveringBannerOnly(string statusMessage)
+        {
+            lblTurn.Text = statusMessage.Contains("mất kết nối", StringComparison.OrdinalIgnoreCase)
+                ? "Đối thủ mất kết nối · Chờ trở lại (90s)…"
+                : statusMessage.Contains("chờ đối thủ", StringComparison.OrdinalIgnoreCase)
+                    ? "Đã vào lại phòng · Chờ đối thủ kết nối…"
+                    : "Đang chuyển worker · Đồng hồ tạm dừng…";
+            lblTurn.BackColor = ThemeColors.Warning;
+            lblTurn.ForeColor = Color.White;
+        }
+
+        private void ShowRecoveringStatus(string statusMessage)
+        {
+            if (gameOver) return;
+            string notice = string.IsNullOrWhiteSpace(statusMessage)
+                ? "Đang khôi phục phòng chơi, đồng hồ tạm dừng…"
+                : statusMessage;
+            ShowRecoveringBannerOnly(notice);
+            UpdateOnlineActionControls();
+            if (notice != lastRecoveryNotice)
+            {
+                lastRecoveryNotice = notice;
+                AddChatMessage("Hệ thống", notice);
+            }
+        }
+
+        private void UpdateOnlineActionControls()
+        {
+            if (isSolo)
+            {
+                btnReconnect.Visible = false;
+                txtChat.Enabled = false;
+                btnSend.Enabled = false;
+                return;
+            }
+            if (isSpectating)
+            {
+                btnDraw.Visible = false;
+                btnSurr.Visible = false;
+                btnReconnect.Visible = false;
+                txtChat.Enabled = false;
+                btnSend.Enabled = false;
+                txtChat.PlaceholderText = "Chế độ xem trực tiếp (chỉ xem)";
+                return;
+            }
+            bool showReconnect = localDisconnected && !gameOver;
+            btnReconnect.Visible = showReconnect;
+            btnDraw.Visible = !showReconnect;
+            btnSurr.Visible = !showReconnect;
+            bool canAct = !gameOver && !localDisconnected && !GameClient.Instance.IsRecovering;
+            btnDraw.Enabled = canAct;
+            btnSurr.Enabled = canAct;
+            txtChat.Enabled = !localDisconnected;
+            btnSend.Enabled = !localDisconnected;
+        }
 
         private void ApplyOnlineState(MatchState state, string message)
         {
@@ -602,27 +741,44 @@ namespace OnlineChessGame
                 }
                 boardPanel.Invalidate();
             }
+            bool wasDisconnected = localDisconnected;
+            localDisconnected = false;
+            if (!GameClient.Instance.IsRecovering) lastRecoveryNotice = string.Empty;
             onlineState = state;
             isPlayerTurn = state.Turn == (isFirstPlayer ? 1 : 2);
             clockSampleAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            UpdateOnlineActionControls();
             UpdateOnlineClocks();
+            if (wasDisconnected && message.Length == 0)
+                AddChatMessage("Hệ thống", "Đã kết nối lại phòng chơi. Ván đấu tiếp tục!");
             if (message.Length > 0) AddChatMessage("Hệ thống", message);
             if (state.Result is { } result)
-                EndGame($"{(result == "DRAW" ? "Hòa" : result == "ABORTED" ? "Trận đã hủy" : result == (isFirstPlayer ? "FIRST" : "SECOND") ? "Bạn thắng" : "Bạn thua")} · {state.Reason}");
-            else if (GameClient.Instance.IsRecovering) lblTurn.Text = "Đang chuyển worker…";
+            {
+                string prefix = isSpectating
+                    ? (result == "DRAW" ? "Hòa" : result == "ABORTED" ? "Trận đã hủy" : result == "FIRST" ? $"{p1Name} thắng" : $"{p2Name} thắng")
+                    : (result == "DRAW" ? "Hòa" : result == "ABORTED" ? "Trận đã hủy" : result == (isFirstPlayer ? "FIRST" : "SECOND") ? "Bạn thắng" : "Bạn thua");
+                EndGame($"{prefix} · {state.Reason}");
+            }
+            else if (GameClient.Instance.IsRecovering) ShowRecoveringBannerOnly(GameClient.Instance.RecoveryStatusMessage);
             else UpdateTurnBanner();
         }
 
         private void UpdateOnlineClocks()
         {
+            if (!isSolo && !gameOver && localDisconnected)
+            {
+                UpdateTurnBanner();
+                return;
+            }
             if (onlineState is not { } state || GameClient.Instance.IsRecovering) return;
             long now = state.ObservedAt + (long)System.Diagnostics.Stopwatch.GetElapsedTime(clockSampleAt).TotalMilliseconds;
             lblTimerPlayer.Text = TimeSpan.FromSeconds((state.Remaining(isFirstPlayer ? 1 : 2, now) + 999) / 1000).ToString(@"mm\:ss");
             lblTimerOpp.Text = TimeSpan.FromSeconds((state.Remaining(isFirstPlayer ? 2 : 1, now) + 999) / 1000).ToString(@"mm\:ss");
         }
-        private void OnlineSurrenderReceived(string _) => RunOnUi(() => EndGame($"{p2Name} đã đầu hàng. Bạn chiến thắng!"));
+        private void OnlineSurrenderReceived(string _) => RunOnUi(() => EndGame(isSpectating ? $"{p2Name} đã đầu hàng." : $"{p2Name} đã đầu hàng. Bạn chiến thắng!"));
         private void OnlineDrawRequestReceived(string requester) => RunOnUi(() =>
         {
+            if (isSpectating) return;
             bool accept = MessageBox.Show($"{p2Name} đề nghị hòa. Bạn đồng ý?", "Đề nghị hòa",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             _ = SendOnlineAsync(PacketType.DRAW_RESPONSE, accept ? "ACCEPT" : "DECLINE");
@@ -630,10 +786,25 @@ namespace OnlineChessGame
         private void OnlineDrawResponseReceived(bool accept) => RunOnUi(() =>
         {
             if (accept) EndGame("Hai bên đã đồng ý hòa.");
-            else AddChatMessage("He thong", "Đối thủ từ chối hòa.");
+            else AddChatMessage("Hệ thống", "Đối thủ từ chối hòa.");
         });
-        private void OnlineOpponentLeft(string message) => RunOnUi(() => EndGame(message));
-        private void OnlineDisconnected() => RunOnUi(() => lblTurn.Text = "Mất kết nối · Đang nối lại (90 giây)…");
+        private void OnlineOpponentLeft(string message) => RunOnUi(() =>
+            EndGame(string.IsNullOrWhiteSpace(message) ? "Đối thủ đã rời phòng hoặc mất kết nối quá 90 giây." : message));
+        private void OnlineDisconnected() => RunOnUi(() =>
+        {
+            if (gameOver) return;
+            if (isSpectating)
+            {
+                EndGame("Mất kết nối tới máy chủ khi đang xem trận đấu.");
+                return;
+            }
+            bool firstNotice = !localDisconnected;
+            localDisconnected = true;
+            UpdateOnlineActionControls();
+            UpdateTurnBanner();
+            if (firstNotice)
+                AddChatMessage("Hệ thống", "Mất kết nối mạng! Đồng hồ đã tạm dừng, hệ thống đang tự động kết nối lại phòng chơi (tối đa 90 giây)…");
+        });
         private void RecoveryFailed(string message)
         {
             if (IsDisposed || !IsHandleCreated) return;
@@ -655,11 +826,13 @@ namespace OnlineChessGame
             if (isSolo || onlineDetached) return;
             onlineDetached = true;
             DetachOnlineEvents();
-            await GameClient.Instance.LeaveRoomAsync();
+            if (isSpectating) await GameClient.Instance.LeaveSpectateAsync();
+            else await GameClient.Instance.LeaveRoomAsync();
         }
 
         private void DetachOnlineEvents()
         {
+            GameClient.Instance.OnMatchFound -= OnlineMatchResumed;
             GameClient.Instance.OnMoveReceived -= OnlineMoveReceived;
             GameClient.Instance.OnChatReceived -= OnlineChatReceived;
             GameClient.Instance.OnSurrenderReceived -= OnlineSurrenderReceived;
@@ -670,6 +843,7 @@ namespace OnlineChessGame
             GameClient.Instance.OnMatchState -= OnlineStateReceived;
             GameClient.Instance.OnRecovering -= OnlineRecovering;
             GameClient.Instance.OnRecoveryFailed -= RecoveryFailed;
+            GameClient.Instance.OnSpectateLeft -= OnlineSpectateLeft;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

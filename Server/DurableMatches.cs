@@ -153,7 +153,12 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
             _pendingUserRooms[pending.Record.FirstUserId] = room.RoomId;
             _pendingUserRooms[pending.Record.SecondUserId] = room.RoomId;
             session.CurrentRoomId = "";
-            await PublishAsync(room, new GamePacket(PacketType.RECOVERING, RoomId: room.RoomId, GameMode: room.GameMode), ct);
+            await PublishAsync(room, new GamePacket(
+                PacketType.RECOVERING,
+                Sender: session.Username,
+                RoomId: room.RoomId,
+                GameMode: room.GameMode,
+                Payload: $"{session.Username} mất kết nối. Đồng hồ tạm dừng, chờ kết nối lại (tối đa 90 giây)…"), ct);
         }
         finally { if (!released) room.MatchGate.Release(); }
     }
@@ -215,7 +220,11 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
                 RoomId: id, GameMode: pending.Record.GameType, Payload: $"{(first ? "FIRST" : "SECOND")}|{opponent?.Elo ?? 600}|RESUME",
                 State: pending.ReclaimedState with { TurnStartedAt = Now, ObservedAt = Now }), ct);
             if (pending.FirstSession is null || pending.SecondSession is null)
-                await session.SendAsync(new GamePacket(PacketType.RECOVERING, RoomId: id, GameMode: pending.Record.GameType), ct);
+                await session.SendAsync(new GamePacket(
+                    PacketType.RECOVERING,
+                    RoomId: id,
+                    GameMode: pending.Record.GameType,
+                    Payload: "Đã kết nối lại phòng chơi. Đang chờ đối thủ kết nối lại (tối đa 90 giây)…"), ct);
         }
         finally { pending.Gate.Release(); }
         await AdvancePendingAsync(pending, rooms, ct);
@@ -247,19 +256,23 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
                     var aborted = saved with { Result = "ABORTED", Reason = "Reconnect expired or player left.", Revision = saved.Revision + 1, ObservedAt = Now };
                     if (!await store.UpdateAsync(id, saved, aborted, ct)) return;
                 }
+                string abortPayload = pending.LeaveRequested
+                    ? "Đối thủ đã rời phòng chơi. Ván đấu bị hủy."
+                    : "Đối thủ mất kết nối quá 90 giây không trở lại. Ván đấu đã hủy.";
                 RemovePending(pending);
                 if (pending.Room is not null)
                 {
                     // Báo cho khách đang xem biết trận đã bị hủy để quay về sảnh
                     await pending.Room.BroadcastToSpectatorsAsync(
                         new GamePacket(PacketType.OPPONENT_LEFT, RoomId: id, GameMode: pending.Record.GameType,
-                            Payload: "Trận đấu đã kết thúc do người chơi rời trận."), ct);
+                            Payload: abortPayload), ct);
                     rooms.RemoveClosedRoom(pending.Room);
                 }   
                 foreach (var player in new[] { pending.FirstSession, pending.SecondSession })
                     if (player is not null) {
                         player.CurrentRoomId = "";
-                        await player.SendAsync(new GamePacket(PacketType.OPPONENT_LEFT, RoomId: id, GameMode: pending.Record.GameType), ct);
+                        await player.SendAsync(new GamePacket(PacketType.OPPONENT_LEFT, RoomId: id, GameMode: pending.Record.GameType,
+                            Payload: abortPayload), ct);
                     }
                 return;
             }
@@ -294,7 +307,8 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
                 rooms.RegisterRecoveredRoom(room);
                 room.MarkReady();
                 RemovePending(pending);
-                await PublishAsync(room, Snapshot(room, room.State!), ct);
+                await PublishAsync(room, Snapshot(room, room.State!,
+                    $"Đã khôi phục phòng chơi ({room.Player1.Username} vs {room.Player2.Username}). Ván đấu tiếp tục!"), ct);
             }
             finally { room.MatchGate.Release(); }
         }
@@ -461,7 +475,7 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
         room.Recovering = false;
         room.RecoveryStartedAt = null;
         _recoveryBaselines.TryRemove(room.RoomId, out _);
-        await PublishAsync(room, Snapshot(room, room.State!), ct);
+        await PublishAsync(room, Snapshot(room, room.State!, "Đã khôi phục game worker. Ván đấu tiếp tục!"), ct);
         return surviving;
     }
 
@@ -470,7 +484,8 @@ internal sealed class DurableMatches(IMatchStore store, GameWorkerPool workers, 
         if (room.Recovering) return;
         room.Recovering = true;
         room.RecoveryStartedAt = Now;
-        await PublishAsync(room, new GamePacket(PacketType.RECOVERING, RoomId: room.RoomId, GameMode: room.GameMode), ct);
+        await PublishAsync(room, new GamePacket(PacketType.RECOVERING, RoomId: room.RoomId, GameMode: room.GameMode,
+            Payload: "Đang chuyển game worker, đồng hồ tạm dừng…"), ct);
     }
 
     private static GamePacket Snapshot(GameRoom room, MatchState state, string message = "") =>

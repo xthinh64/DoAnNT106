@@ -13,12 +13,21 @@ public sealed class GameClient
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _retryDelayCts;
     private Task? _reconnectTask;
     public long ConnectionVersion { get; private set; }
     private string? authenticatedSession;
     private string? abandonedRoomId;
+    private string? _pendingResumeProbeRoomId;
     public bool IsConnected => _stream is not null && _tcp is { Connected: true };
+    public bool IsReconnecting => _reconnectTask is { IsCompleted: false };
+    public DateTimeOffset? ReconnectDeadlineUtc { get; private set; }
+    public int ReconnectRemainingSeconds => ReconnectDeadlineUtc is { } deadline
+        ? Math.Max(0, (int)Math.Ceiling((deadline - DateTimeOffset.UtcNow).TotalSeconds))
+        : 0;
+    public string RecoveryStatusMessage { get; private set; } = string.Empty;
     public event Action<string>? OnRecoveryFailed;
+    public event Action? OnReconnected;
 
     public string CurrentUsername { get; private set; } = string.Empty;
     public string CurrentRoomId { get; set; } = string.Empty;
@@ -59,13 +68,14 @@ public sealed class GameClient
             if (authenticatedSession != AuthConnection.SessionToken)
             {
                 abandonedRoomId = null;
+                _pendingResumeProbeRoomId = null;
                 CurrentRoomId = string.Empty;
                 CurrentMatchState = null;
             }
-            CloseTransport();
+            if (_tcp is not null || _stream is not null)
+                CloseTransport();
             CurrentUsername = string.IsNullOrWhiteSpace(username) ? "Player" : username;
             var tcp = new TcpClient();
-            _tcp = tcp;
             SslStream? tls = null;
             try
             {
@@ -81,12 +91,14 @@ public sealed class GameClient
                 if (reply?.Type != PacketType.AUTHENTICATED)
                     throw new InvalidOperationException("Phiên game hết hạn. Vui lòng đăng nhập lại.");
                 ct.ThrowIfCancellationRequested();
-                if (!ReferenceEquals(tcp, _tcp) || AuthConnection.SessionToken != session) throw new OperationCanceledException();
+                if (AuthConnection.SessionToken != session) throw new OperationCanceledException();
                 if (reply.Player is { } refreshed && AuthConnection.Player?.UserId == refreshed.UserId)
                     AuthConnection.Player = refreshed;
                 authenticatedSession = session;
+                _tcp = tcp;
                 _stream = tls;
                 _ = Task.Run(() => ListenLoopAsync(tcp, tls));
+                OnReconnected?.Invoke();
             }
             catch
             {
@@ -99,6 +111,16 @@ public sealed class GameClient
         finally { _connectLock.Release(); }
     }
 
+    public void TriggerReconnectNow(string? usernameFallback = null)
+    {
+        if (!string.IsNullOrWhiteSpace(usernameFallback) && string.IsNullOrWhiteSpace(CurrentUsername))
+            CurrentUsername = usernameFallback;
+        try { _retryDelayCts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+        if (!IsConnected && AuthConnection.SessionToken is not null)
+            StartReconnect();
+    }
+
     private void StartReconnect()
     {
         if (_reconnectTask is { IsCompleted: false }) return;
@@ -108,6 +130,7 @@ public sealed class GameClient
 
     private async Task ReconnectAsync(CancellationToken ct)
     {
+        ReconnectDeadlineUtc = DateTimeOffset.UtcNow.AddSeconds(90);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
         var retry = deadline.Token;
@@ -118,18 +141,41 @@ public sealed class GameClient
                 retry.ThrowIfCancellationRequested();
                 try
                 {
+                    string expectedRoom = CurrentRoomId;
                     await ConnectAsync(CurrentUsername, retry);
+                    if (!string.IsNullOrEmpty(expectedRoom) && IsConnected)
+                    {
+                        _pendingResumeProbeRoomId = expectedRoom;
+                        try { await RequestActiveRoomsAsync(); }
+                        catch (IOException) { }
+                    }
                     // AUTHENTICATED alone does not prove that a retained room resumed.
-                    while (IsConnected && IsRecovering) await Task.Delay(250, retry);
-                    if (IsConnected) return;
+                    while (IsConnected && IsRecovering && !string.IsNullOrEmpty(_pendingResumeProbeRoomId))
+                        await Task.Delay(250, retry);
+                    if (IsConnected)
+                    {
+                        ReconnectDeadlineUtc = null;
+                        return;
+                    }
                 }
-                catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or OperationCanceledException) { }
-                await Task.Delay(1000, retry);
+                catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or OperationCanceledException)
+                {
+                    if (retry.IsCancellationRequested) throw;
+                }
+                using var delayWake = CancellationTokenSource.CreateLinkedTokenSource(retry);
+                _retryDelayCts = delayWake;
+                try { await Task.Delay(1000, delayWake.Token); }
+                catch (OperationCanceledException) when (!retry.IsCancellationRequested) { }
+                finally { if (ReferenceEquals(_retryDelayCts, delayWake)) _retryDelayCts = null; }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            ReconnectDeadlineUtc = null;
+        }
         catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or ArgumentException or System.Security.Authentication.AuthenticationException)
         {
+            ReconnectDeadlineUtc = null;
             if (ct.IsCancellationRequested) return;
             CloseTransport();
             IsRecovering = false;
@@ -161,6 +207,7 @@ public sealed class GameClient
                         return;
                     case PacketType.MATCH_FOUND:
                         {
+                            _pendingResumeProbeRoomId = null;
                             if (packet.RoomId == abandonedRoomId)
                             {
                                 await SendAsync(new GamePacket(PacketType.LEAVE_ROOM, RoomId: packet.RoomId));
@@ -176,6 +223,7 @@ public sealed class GameClient
                             MatchSide = isFirst ? 1 : 2;
                             CurrentMatchState = packet.State;
                             IsRecovering = false;
+                            RecoveryStatusMessage = string.Empty;
                             int oppElo = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 600;
                             OnMatchFound?.Invoke(packet.RoomId, packet.Sender, oppElo, isFirst, packet.GameMode);
                             if (packet.State is { } restored) OnMatchState?.Invoke(restored, "");
@@ -183,6 +231,9 @@ public sealed class GameClient
                         }
                     case PacketType.RECOVERING when packet.RoomId == CurrentRoomId:
                         IsRecovering = true;
+                        RecoveryStatusMessage = string.IsNullOrWhiteSpace(packet.Payload)
+                            ? "Đang khôi phục phòng chơi, đồng hồ tạm dừng…"
+                            : packet.Payload;
                         OnRecovering?.Invoke();
                         break;
                     case PacketType.STATE when packet.RoomId == CurrentRoomId && packet.State is { } state:
@@ -191,6 +242,7 @@ public sealed class GameClient
                         if (previous is not null && (state.Generation < previous.Generation || state.Revision < previous.Revision)) break;
                         CurrentMatchState = state;
                         IsRecovering = false;
+                        RecoveryStatusMessage = string.Empty;
                         if (state.Rating is { } rating && AuthConnection.Player is { } player)
                             AuthConnection.Player = rating.Apply(player);
                         OnMatchState?.Invoke(state, packet.Payload);
@@ -215,10 +267,12 @@ public sealed class GameClient
                         break;
                     case PacketType.OPPONENT_LEFT:
                         if (packet.RoomId != CurrentRoomId) break;
+                        _pendingResumeProbeRoomId = null;
                         CurrentRoomId = string.Empty;
                         IsSpectating = false;
                         CurrentMatchState = null;
                         IsRecovering = false;
+                        RecoveryStatusMessage = string.Empty;
                         OnOpponentLeft?.Invoke(packet.Payload);
                         break;
                     case PacketType.LEADERBOARD_DATA:
@@ -226,6 +280,20 @@ public sealed class GameClient
                         break;
 
                     case PacketType.ACTIVE_ROOMS_DATA:
+                        if (!string.IsNullOrEmpty(_pendingResumeProbeRoomId))
+                        {
+                            string missingRoom = _pendingResumeProbeRoomId;
+                            _pendingResumeProbeRoomId = null;
+                            if (CurrentRoomId == missingRoom)
+                            {
+                                CurrentRoomId = string.Empty;
+                                CurrentMatchState = null;
+                                IsResumedMatch = false;
+                                IsRecovering = false;
+                                RecoveryStatusMessage = string.Empty;
+                                OnOpponentLeft?.Invoke("Phòng chơi đã kết thúc hoặc hết thời gian chờ kết nối lại (90 giây) khi bạn mất mạng.");
+                            }
+                        }
                         OnActiveRoomsReceived?.Invoke(packet.Rooms ?? Array.Empty<ActiveRoomInfo>());
                         break;
 
@@ -289,13 +357,18 @@ public sealed class GameClient
     {
         _lifetime.Cancel();
         _lifetime = new CancellationTokenSource();
+        try { _retryDelayCts?.Cancel(); } catch (ObjectDisposedException) { }
+        _retryDelayCts = null;
         _reconnectTask = null;
+        ReconnectDeadlineUtc = null;
+        _pendingResumeProbeRoomId = null;
         CloseTransport();
         CurrentRoomId = string.Empty;
         CurrentMatchState = null;
         IsResumedMatch = false;
         IsSpectating = false;
         IsRecovering = false;
+        RecoveryStatusMessage = string.Empty;
     }
 
     public async Task LeaveRoomAsync()
@@ -304,13 +377,18 @@ public sealed class GameClient
         if (!string.IsNullOrEmpty(room)) abandonedRoomId = room;
         _lifetime.Cancel();
         _lifetime = new CancellationTokenSource();
+        try { _retryDelayCts?.Cancel(); } catch (ObjectDisposedException) { }
+        _retryDelayCts = null;
         _reconnectTask = null;
+        ReconnectDeadlineUtc = null;
+        _pendingResumeProbeRoomId = null;
         ConnectionVersion++;
         CurrentRoomId = string.Empty;
         CurrentMatchState = null;
         IsResumedMatch = false;
         IsSpectating = false;
         IsRecovering = false;
+        RecoveryStatusMessage = string.Empty;
         try
         {
             if (!string.IsNullOrEmpty(room) && IsConnected)

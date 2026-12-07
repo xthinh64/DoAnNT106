@@ -35,6 +35,7 @@ namespace OnlineChessGame
             this.lblTimerPlayer = new System.Windows.Forms.Label();
             this.btnDraw = new System.Windows.Forms.Button();
             this.btnSurr = new System.Windows.Forms.Button();
+            this.btnReconnect = new System.Windows.Forms.Button();
             this.btnLeave = new System.Windows.Forms.Button();
             this.lblChatTitle = new System.Windows.Forms.Label();
             this.btnThemeToggle = new System.Windows.Forms.Button();
@@ -260,6 +261,23 @@ namespace OnlineChessGame
             this.btnSurr.UseVisualStyleBackColor = false;
             this.btnSurr.Click += new System.EventHandler(this.BtnSurr_Click);
             // 
+            // btnReconnect
+            // 
+            this.btnReconnect.BackColor = System.Drawing.Color.FromArgb(217, 119, 6);
+            this.btnReconnect.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnReconnect.FlatAppearance.BorderSize = 0;
+            this.btnReconnect.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnReconnect.Font = new System.Drawing.Font("Segoe UI Semibold", 10.5F, System.Drawing.FontStyle.Bold);
+            this.btnReconnect.ForeColor = System.Drawing.Color.White;
+            this.btnReconnect.Location = new System.Drawing.Point(664, 264);
+            this.btnReconnect.Name = "btnReconnect";
+            this.btnReconnect.Size = new System.Drawing.Size(264, 36);
+            this.btnReconnect.TabIndex = 12;
+            this.btnReconnect.Text = "Kết nối lại ngay";
+            this.btnReconnect.UseVisualStyleBackColor = false;
+            this.btnReconnect.Visible = false;
+            this.btnReconnect.Click += new System.EventHandler(this.BtnReconnect_Click);
+            // 
             // btnLeave
             // 
             this.btnLeave.BackColor = System.Drawing.Color.FromArgb(37, 99, 235);
@@ -355,6 +373,7 @@ namespace OnlineChessGame
             this.Controls.Add(this.btnThemeToggle);
             this.Controls.Add(this.lblChatTitle);
             this.Controls.Add(this.btnLeave);
+            this.Controls.Add(this.btnReconnect);
             this.Controls.Add(this.btnSurr);
             this.Controls.Add(this.btnDraw);
             this.Controls.Add(this.cardPlayer);
@@ -397,6 +416,7 @@ namespace OnlineChessGame
         private System.Windows.Forms.Label lblTimerPlayer;
         private System.Windows.Forms.Button btnDraw;
         private System.Windows.Forms.Button btnSurr;
+        private System.Windows.Forms.Button btnReconnect;
         private System.Windows.Forms.Button btnLeave;
         private System.Windows.Forms.Label lblChatTitle;
         private System.Windows.Forms.Button btnThemeToggle;
