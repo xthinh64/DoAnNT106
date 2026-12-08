@@ -17,7 +17,7 @@ internal sealed class PromotionDialog : Form
         Controls.Add(new Label
         {
             Text = "Chọn quân muốn phong cấp",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+            Font = ThemeColors.FontHeading,
             ForeColor = ThemeColors.TextPrimary,
             AutoSize = true,
             Location = new Point(26, 18)
@@ -38,7 +38,7 @@ internal sealed class PromotionDialog : Form
             {
                 Text = option.Text,
                 Tag = option.Code,
-                Font = new Font("Segoe UI Symbol", 11F, FontStyle.Bold),
+                Font = ThemeColors.FontPromotionPiece,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = ThemeColors.Surface,
                 ForeColor = ThemeColors.TextPrimary,

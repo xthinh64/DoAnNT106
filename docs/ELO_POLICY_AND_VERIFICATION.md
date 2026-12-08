@@ -2,7 +2,7 @@
 
 ## Policy (not official FIDE / RIF compliance)
 
-Each `(user_id, game_type)` has an independent rating, initially **1200**. Fixed **K=32**, no rating floor and no 400-point cap:
+Each `(user_id, game_type)` has an independent rating, initially **600** (`PlayerProfile.DefaultElo` / `EloPolicy.DefaultRating`, unified from the earlier `1200` baseline in PR #13 and Phase 4.1). Fixed **K=32**, no rating floor and no 400-point cap:
 
 ```
 expectedA = 1 / (1 + 10^((ratingB - ratingA) / 400))
@@ -12,9 +12,9 @@ newA = oldA + delta
 newB = oldB - delta
 ```
 
-Round **one** delta, then negate it for B. Equal-rating decisive games exchange 16; equal-rating draws exchange zero. A 1400 vs 1200 player changes +8 / -8 / -24 for win / draw / loss. Wins/losses/draws increment once in that game's pool even when delta is zero. Server-validated wins, agreed draws, resignations and clock adjudications use the same terminal persistence path. `ABORTED` (including pending leave/expiry and startup abort), local/engine games and historical terminal rows are unrated. Disconnect itself freezes for recovery rather than awarding a win.
+Round **one** delta, then negate it for B. Equal-rating decisive games exchange 16 (e.g., `600` vs `600` → `616` / `584`); equal-rating draws exchange zero. An `800` vs `600` player changes `+8` / `-8` / `-24` for win / draw / loss. Wins/losses/draws increment once in that game's pool even when delta is zero. Server-validated wins, agreed draws, resignations and clock adjudications use the same terminal persistence path. `ABORTED` (including pending leave/expiry and startup abort), local/engine games and historical terminal rows are unrated. Disconnect itself freezes for recovery rather than awarding a win.
 
-This is an **application policy**, not a universal Caro standard. FIDE standard regulations use a probability table, history/age-dependent K and rating periods; 1200/K32/per-game logistic updates are not those regulations. RIF Renju uses WHR since 2021, and its current Gomoku rules specify WHR effective October 2026. Vietnamese Caro variants must not automatically be equated with RIF Gomoku/Swap2.
+This is an **application policy**, not a universal Caro standard. FIDE standard regulations use a probability table, history/age-dependent K and rating periods; 600/K32/per-game logistic updates are not those regulations. RIF Renju uses WHR since 2021, and its current Gomoku rules specify WHR effective October 2026. Vietnamese Caro variants must not automatically be equated with RIF Gomoku/Swap2.
 
 Sources read for the policy decision:
 - FIDE standard rating regulations: https://handbook.fide.com/chapter/B022024 (sections 8.1–8.3; amendment effective October 2025).
@@ -38,9 +38,11 @@ Sources read for the policy decision:
 
 `MySqlMatchStore.UpdateAsync` locks the authoritative open match row with its generation/revision fence, reads the stored participants/pool, initializes/locks both stat rows in ascending user-ID order, computes from their locked pre-result scores, updates both counters/ratings and writes `snapshot.Rating` in one transaction. Commit is the only award point. `result IS NULL` rejects duplicate/conflicting/historical terminal writes. Rollback removes all partial effects, including missing-stat inserts. Optional snapshot metadata contains policy, participant IDs, pool, pre-ratings, single delta and computed post-ratings. No separate replay job is used.
 
-The gateway keeps `NeedsReload` set through persistence and rereads the committed state before publishing. On an ambiguous failure recovery rereads the row; it does not blindly award a second result. Authenticated game connect and every new queue request reread authoritative profiles, including tickets from an existing login session. The client applies settlement to `AuthConnection.Player` **before** result callbacks; the dashboard refreshes its separate labels when activated. The authenticated packet also carries the fresh profile for reconnect.
+The gateway keeps `NeedsReload` set through persistence: on **regular non-terminal moves** (`candidate.Result is null`), `DurableMatches` skips the redundant post-`UpdateAsync` `ReadAsync` (Phase 4.5 optimization, cutting per-move DB round-trips in half since non-terminal updates persist verbatim with `Rating = null`); on **terminal moves** (`candidate.Result is not null`), it rereads the committed snapshot before publishing so clients and spectators receive the settled `Rating` metadata. On an ambiguous failure, recovery rereads the row via `EnsureWorkerAsync`; it does not blindly award a second result. Authenticated game connect and every new queue request reread authoritative profiles, including tickets from an existing login session. The client applies settlement to `AuthConnection.Player` **before** result callbacks; the dashboard refreshes its separate labels when activated. The authenticated packet also carries the fresh profile for reconnect.
 
 ## Executed verification (Windows .NET / disposable Windows MySQL)
+
+> **Historical note:** The 2026-11-28 verification archive below was recorded when the initial Elo baseline was `1200` (yielding `1216/1184`). Since PR #13 and Phase 4.1, `PlayerProfile.DefaultElo` / `EloPolicy.DefaultRating` is `600` (yielding `616/584`), and all unit/integration tests (`AuthTests`, `TransportTests`, `ServerManagerTests`) have been updated to assert `600`.
 
 No user database, installed datadir, `.env`, saved password or credential file was used. `with-temporary-mysql.ps1` initializes a unique insecure datadir, binds loopback port 33370, readiness-checks SQL and cleans only processes containing that owned path. Logs are retained. This is single-host TLS/SQL evidence, not multi-PC LAN evidence.
 

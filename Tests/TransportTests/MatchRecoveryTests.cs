@@ -8,7 +8,7 @@ using OnlineChessGame.Network;
 using OnlineChessGame.Server;
 using Xunit;
 
-public sealed class MatchRecoveryTests
+public sealed partial class MatchRecoveryTests
 {
     [Theory]
     [InlineData("CHESS", "e2e4", "e7e5", "e7e4")]
@@ -22,9 +22,10 @@ public sealed class MatchRecoveryTests
         await using var workers = await StartWorkersAsync(ct);
         workers.SetDraining(1, true);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var store = new FixtureStore();
         var context = SslStreamCertificateContext.Create(cert, null, offline: true);
-        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0, store);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient();
@@ -107,8 +108,9 @@ public sealed class MatchRecoveryTests
         await using var workers = await StartWorkersAsync(ct);
         workers.SetDraining(1, true);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var context = SslStreamCertificateContext.Create(cert, null, offline: true);
-        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0, store);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient(); using var bTcp = new TcpClient();
@@ -186,8 +188,9 @@ public sealed class MatchRecoveryTests
         using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var context = SslStreamCertificateContext.Create(cert, null, offline: true);
-        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0, store);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var unplayed = await store.ReadAsync("unplayed", ct);
         Assert.Equal("ABORTED", unplayed?.Result);
@@ -212,6 +215,9 @@ public sealed class MatchRecoveryTests
         Assert.StartsWith("FIRST|", rejoined.Payload);
         var resumed = (await ReadAsync(b, PacketType.STATE, ct)).State!;
         Assert.Equal(resumed, (await ReadAsync(a, PacketType.STATE, ct)).State);
+        var recoveryLogs = monitor.DrainEvents();
+        Assert.Contains(recoveryLogs, line => line.Contains("room.recovered") && line.Contains("ongoing") && line.Contains(mode) && line.Contains("Client #1") && line.Contains("Client #2"));
+        Assert.DoesNotContain(recoveryLogs, line => line.Contains("room.created"));
         Assert.Equal(saved.Revision, resumed.Revision);
         Assert.Equal(saved.Turn, resumed.Turn);
         Assert.Equal(saved.FirstMilliseconds, resumed.FirstMilliseconds);
@@ -238,9 +244,10 @@ public sealed class MatchRecoveryTests
         using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var store = new FixtureStore();
         var context = SslStreamCertificateContext.Create(cert, null, offline: true);
-        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0, store);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient();
@@ -272,6 +279,10 @@ public sealed class MatchRecoveryTests
         Assert.NotEmpty(resumedPacketB.Payload);
         var resumed = resumedPacketA.State!;
         Assert.Equal(resumed, resumedPacketB.State);
+        var reconnectLogs = monitor.DrainEvents();
+        Assert.Contains(reconnectLogs, line => line.Contains("room.recovered") && line.Contains(match.Id) && line.Contains("Client #4"));
+        Assert.Single(reconnectLogs, line => line.Contains("client.disconnected") && line.Contains("Client #2"));
+        Assert.Contains(reconnectLogs, line => line.Contains("room.departed") && line.Contains(match.Id) && line.Contains("Client #2"));
 
         await GameWire.WriteAsync(lobby, new GamePacket(PacketType.GET_ACTIVE_ROOMS), ct);
         var afterRecovery = await ReadAsync(lobby, PacketType.ACTIVE_ROOMS_DATA, ct);
@@ -294,9 +305,10 @@ public sealed class MatchRecoveryTests
         using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct, capacity: 2);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var store = new FixtureStore();
         var context = SslStreamCertificateContext.Create(cert, null, offline: true);
-        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0, store);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient();
@@ -358,8 +370,9 @@ public sealed class MatchRecoveryTests
         using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         await using var gateway = new GameServer(IPAddress.Loopback,
-            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), auth, workers, 0,
+            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), monitor, workers, 0,
             store, TimeSpan.FromSeconds(2));
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
@@ -390,8 +403,9 @@ public sealed class MatchRecoveryTests
         await using var workers = await StartWorkersAsync(ct);
         workers.SetDraining(0, true); workers.SetDraining(1, true);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         await using var gateway = new GameServer(IPAddress.Loopback,
-            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), auth, workers, 0, store);
+            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var oldTcp = new TcpClient();
@@ -422,11 +436,12 @@ public sealed class MatchRecoveryTests
         using var cert = CreateCertificate();
         await using var workers = await StartWorkersAsync(ct);
         var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var store = new FixtureStore { DelayStartup = true, FailStartup = fail };
         using var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start(); int port = ((IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
         await using var gateway = new GameServer(IPAddress.Loopback,
-            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), auth, workers, port, store);
+            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), monitor, workers, port, store);
         var startup = Task.Run(() => gateway.Start(ct), ct);
         await store.StartupEntered.Task.WaitAsync(ct);
         using (var tcp = new TcpClient())
@@ -454,9 +469,10 @@ public sealed class MatchRecoveryTests
         using var cert = CreateCertificate();
         using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
-        var auth = new FixtureAuth(); var store = new FixtureStore();
+        var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth); var store = new FixtureStore();
         await using var gateway = new GameServer(IPAddress.Loopback,
-            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), auth, workers, 0, store);
+            SslStreamCertificateContext.Create(cert, null, offline: true), new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient(); using var bTcp = new TcpClient();
@@ -486,9 +502,10 @@ public sealed class MatchRecoveryTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20)); var ct = deadline.Token;
         using var cert = CreateCertificate(); using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
-        var auth = new FixtureAuth(); var store = new FixtureStore();
+        var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth); var store = new FixtureStore();
         await using var gateway = new GameServer(IPAddress.Loopback, SslStreamCertificateContext.Create(cert, null, offline: true),
-            new GameSessions(auth), auth, workers, 0, store);
+            new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct); var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient(); using var bTcp = new TcpClient();
         using var a = await ConnectAsync(client, aTcp, "a", ct); using var b = await ConnectAsync(client, bTcp, "b", ct);
@@ -507,9 +524,10 @@ public sealed class MatchRecoveryTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20)); var ct = deadline.Token;
         using var cert = CreateCertificate(); using var trust = new X509Certificate2(cert.RawData);
         await using var workers = await StartWorkersAsync(ct);
-        var auth = new FixtureAuth(); var store = new FixtureStore();
+        var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth); var store = new FixtureStore();
         var gateway = new GameServer(IPAddress.Loopback, SslStreamCertificateContext.Create(cert, null, offline: true),
-            new GameSessions(auth), auth, workers, 0, store);
+            new GameSessions(auth), monitor, workers, 0, store);
         gateway.Start(ct); var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
         using var aTcp = new TcpClient(); using var bTcp = new TcpClient();
         using var a = await ConnectAsync(client, aTcp, "a", ct); using var b = await ConnectAsync(client, bTcp, "b", ct);
@@ -558,7 +576,7 @@ public sealed class MatchRecoveryTests
             Assert.Equal(terminal,(await ReadAsync(b,PacketType.STATE,ct)).State);
             Assert.Equal(aFirst ? "FIRST" : "SECOND",terminal.Result);
             Assert.NotNull(terminal.Rating);
-            Assert.Equal(1216,terminal.Rating!.Apply(new PlayerProfile(1,"a","",1200,1200)).ChessElo);
+            Assert.Equal(616,terminal.Rating!.Apply(new PlayerProfile(1,"a","",600,600)).ChessElo);
             var stored = (await store.ReadAsync(ma.RoomId,ct))!;
             Assert.Equal(terminal with { ObservedAt = stored.ObservedAt },stored);
             await GameWire.WriteAsync(a,new GamePacket(PacketType.LEAVE_ROOM,RoomId:ma.RoomId),ct);
@@ -576,7 +594,7 @@ public sealed class MatchRecoveryTests
                 }
             }
             var nextA = await NextMatch(a); var nextB = await NextMatch(b);
-            Assert.Contains("|1184",nextA.Payload); Assert.Contains("|1216",nextB.Payload);
+            Assert.Contains("|584",nextA.Payload); Assert.Contains("|616",nextB.Payload);
         });
 
     private sealed class RatingAuth(string connectionString) : IAuthService, IPlayerProfileReader
@@ -647,6 +665,99 @@ public sealed class MatchRecoveryTests
         catch { tls.Dispose(); throw; }
     }
 
+    [Theory]
+    [InlineData("CHESS")]
+    [InlineData("CARO")]
+    public async Task ConcurrentConnectionsHaveUniqueNumbersAndFailedPersistenceNeverCreatesRoom(string mode)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var ct = deadline.Token;
+        using var cert = CreateCertificate();
+        using var trust = new X509Certificate2(cert.RawData);
+        await using var workers = await StartWorkersAsync(ct);
+        var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
+        var store = new FixtureStore { FailCreate = true };
+        await using var gateway = new GameServer(IPAddress.Loopback, SslStreamCertificateContext.Create(cert, null, offline: true),
+            new GameSessions(auth), monitor, workers, 0, store);
+        await gateway.StartAsync(ct);
+        var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
+        using var aTcp = new TcpClient(); using var bTcp = new TcpClient();
+        var peers = await Task.WhenAll(ConnectAsync(client, aTcp, "a", ct), ConnectAsync(client, bTcp, "b", ct));
+        using var a = peers[0]; using var b = peers[1];
+        var connected = monitor.DrainEvents();
+        Assert.Single(connected, line => line.Contains("client.authenticated") && line.Contains("Client #1"));
+        Assert.Single(connected, line => line.Contains("client.authenticated") && line.Contains("Client #2"));
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.FIND_MATCH, GameMode: mode), ct);
+        await GameWire.WriteAsync(b, new GamePacket(PacketType.FIND_MATCH, GameMode: mode), ct);
+        await ReadAsync(a, PacketType.ERROR, ct); await ReadAsync(b, PacketType.ERROR, ct);
+        Assert.DoesNotContain(monitor.DrainEvents(), line => line.Contains("room.created"));
+        store.FailCreate = false;
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.FIND_MATCH, GameMode: mode), ct);
+        await GameWire.WriteAsync(b, new GamePacket(PacketType.FIND_MATCH, GameMode: mode), ct);
+        var match = await ReadAsync(a, PacketType.MATCH_FOUND, ct); await ReadAsync(b, PacketType.MATCH_FOUND, ct);
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.SURRENDER, RoomId: match.RoomId, ExpectedRevision: 0), ct);
+        await ReadAsync(a, PacketType.STATE, ct); await ReadAsync(b, PacketType.STATE, ct);
+        await GameWire.WriteAsync(a, new GamePacket(PacketType.SURRENDER, RoomId: match.RoomId, ExpectedRevision: 0), ct);
+        await gateway.DisposeAsync();
+        Assert.Single(monitor.DrainEvents(), line => line.Contains("room.ended") && line.Contains(match.RoomId));
+    }
+
+    [Fact]
+    public async Task SpectatorJoiningRecoveringRoomReceivesFrozenStateRecoveringNoticeAndResume()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var ct = deadline.Token;
+        using var cert = CreateCertificate();
+        using var trust = new X509Certificate2(cert.RawData);
+        await using var workers = await StartWorkersAsync(ct);
+        var auth = new FixtureAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
+        var store = new FixtureStore();
+        var context = SslStreamCertificateContext.Create(cert, null, offline: true);
+        await using var gateway = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0, store);
+        await gateway.StartAsync(ct);
+
+        var client = new GatewayClient($"127.0.0.1:{gateway.Port}", trust);
+        using var aTcp = new TcpClient();
+        using var bTcp = new TcpClient();
+        using var specTcp = new TcpClient();
+        using var a = await ConnectAsync(client, aTcp, "a", ct);
+        using var b = await ConnectAsync(client, bTcp, "b", ct);
+        var match = await MatchAndConfirmFirstMoveAsync(a, b, "CHESS", "e2e4", ct);
+
+        // Drop player b so the room enters Recovering with frozen clock.
+        bTcp.Dispose();
+        var recA = await ReadAsync(a, PacketType.RECOVERING, ct);
+        Assert.Equal(match.Id, recA.RoomId);
+
+        // Spectator joins while the room is recovering: must receive SPECTATE_JOINED followed by RECOVERING.
+        using var spec = await ConnectAsync(client, specTcp, "observer", ct);
+        await GameWire.WriteAsync(spec, new GamePacket(PacketType.SPECTATE_ROOM, RoomId: match.Id), ct);
+        var joined = await ReadAsync(spec, PacketType.SPECTATE_JOINED, ct);
+        Assert.Equal(match.Id, joined.RoomId);
+        Assert.NotNull(joined.State);
+        Assert.Equal("e2e4", joined.State!.Moves);
+        Assert.Equal(joined.State.ObservedAt, joined.State.TurnStartedAt);
+        Assert.InRange(joined.State.FirstMilliseconds, 1, 600_000);
+        Assert.InRange(joined.State.SecondMilliseconds, 1, 600_000);
+
+        var specRecovering = await ReadAsync(spec, PacketType.RECOVERING, ct);
+        Assert.Equal(match.Id, specRecovering.RoomId);
+        Assert.Contains("mất kết nối", specRecovering.Payload);
+
+        // Player b reconnects: both players and spectator receive resumed STATE.
+        using var reconnectTcp = new TcpClient();
+        using var reconnect = await ConnectAsync(client, reconnectTcp, "b", ct);
+        await ReadAsync(reconnect, PacketType.MATCH_FOUND, ct);
+        var resumedA = await ReadAsync(a, PacketType.STATE, ct);
+        var resumedB = await ReadAsync(reconnect, PacketType.STATE, ct);
+        var resumedSpec = await ReadAsync(spec, PacketType.STATE, ct);
+        Assert.Equal(resumedA.State, resumedB.State);
+        Assert.Equal(resumedA.State!.Moves, resumedSpec.State!.Moves);
+        Assert.Equal(resumedA.State.Revision, resumedSpec.State.Revision);
+    }
+
     private sealed class FixtureAuth : IAuthService
     {
         public Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct) =>
@@ -660,6 +771,10 @@ public sealed class MatchRecoveryTests
         private bool block;
         public bool DelayStartup;
         public bool FailStartup;
+        public bool FailCreate;
+        public bool DelayCreate;
+        public TaskCompletionSource CreateEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource CreateRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource StartupEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource StartupRelease { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool LoseNextCommitResponse;
@@ -669,16 +784,19 @@ public sealed class MatchRecoveryTests
 
         public void BlockNextCommit() => block = true;
 
-        public Task CreateAsync(string roomId, string mode, int firstId, int secondId, MatchState initial, CancellationToken ct)
+        public async Task CreateAsync(string roomId, string mode, int firstId, int secondId, MatchState initial, CancellationToken ct)
         {
+            if (DelayCreate) { CreateEntered.TrySetResult(); await CreateRelease.Task.WaitAsync(ct); }
+            if (FailCreate) throw new IOException("Injected persistence failure");
             lock (matches)
                 matches.Add(roomId, new OpenMatchRecord(roomId, mode, firstId, secondId,
                     checked((int)initial.Generation), checked((int)initial.Revision), initial));
-            return Task.CompletedTask;
         }
 
+        public Exception? ReadFailure;
         public Task<MatchState?> ReadAsync(string roomId, CancellationToken ct)
         {
+            if (ReadFailure is not null) throw ReadFailure;
             lock (matches) return Task.FromResult(matches.GetValueOrDefault(roomId)?.State);
         }
 
@@ -693,8 +811,15 @@ public sealed class MatchRecoveryTests
         public Task<bool> TryReclaimAsync(string roomId, int expectedGeneration, MatchState next, CancellationToken ct) =>
             Task.FromResult(Write(roomId, expectedGeneration, null, next));
 
-        public Task<bool> AbortMatchAsync(string roomId, int expectedGeneration, MatchState next, CancellationToken ct) =>
-            Task.FromResult(Write(roomId, expectedGeneration, null, next));
+        public bool LoseAbortResponse;
+        public bool RejectAbort;
+        public Task<bool> AbortMatchAsync(string roomId, int expectedGeneration, MatchState next, CancellationToken ct)
+        {
+            if (RejectAbort) return Task.FromResult(false);
+            bool written = Write(roomId, expectedGeneration, null, next);
+            if (written && LoseAbortResponse) { LoseAbortResponse = false; throw new IOException("Lost abort reply"); }
+            return Task.FromResult(written);
+        }
 
         private bool Write(string roomId, long generation, long? revision, MatchState next)
         {

@@ -1,0 +1,99 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  server-and-mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build Linux server
+        run: dotnet build Server/OnlineChessGame.Server.csproj --configuration Release --nologo
+      - name: Transport, SQL fencing, Elo, Leaderboard and Spectator gate
+        shell: pwsh
+        env:
+          MATCH_TEST_MYSQL: 'Server=127.0.0.1;Port=3306;User ID=root;Password=;SslMode=None;Pooling=false'
+        run: ./scripts/phase3/verify.ps1
+      - name: Auth unit and MySQL integration tests
+        env:
+          AUTH_TEST_MYSQL: 'Server=127.0.0.1;Port=3306;User ID=root;Password=;SslMode=None;Pooling=false'
+        run: dotnet test Tests/AuthTests/AuthTests.csproj --configuration Release --nologo
+      - name: ServerManager unit tests
+        run: dotnet test Tests/ServerManagerTests/ServerManagerTests.csproj --configuration Release --nologo
+      - name: Caro engine tests
+        run: dotnet test Tests/CaroTests/CaroTests.csproj --configuration Release --nologo
+      - name: Python UI and server entrypoint contract tests
+        run: python3 -m unittest discover -s Tests -p "test_*.py" -v
+      - name: Upload test TRX and summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-phase4-evidence-${{ github.sha }}
+          path: artifacts/phase3/
+          if-no-files-found: warn
+
+  windows-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build WinForms client
+        shell: pwsh
+        run: dotnet build Design/OnlineChessGame.csproj --configuration Release --nologo
+      - name: Build ServerManager
+        shell: pwsh
+        run: dotnet build ServerManager/OnlineChessGame.ServerManager.csproj --configuration Release --nologo
+      - name: Download Stockfish for ChessTests
+        shell: pwsh
+        run: ./scripts/setup-stockfish.ps1
+      - name: Test Chess and Stockfish integration
+        shell: pwsh
+        run: dotnet test Tests/ChessTests/ChessTests.csproj --configuration Release --nologo
+      - name: Test Caro engine on Windows
+        shell: pwsh
+        run: dotnet test Tests/CaroTests/CaroTests.csproj --configuration Release --nologo
+      - name: Test ServerManager on Windows
+        shell: pwsh
+        run: dotnet test Tests/ServerManagerTests/ServerManagerTests.csproj --configuration Release --nologo
+      - name: Run Windows ClientRecoverySmoke
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/client-recovery | Out-Null
+          dotnet run --project Tests/ClientRecoverySmoke/ClientRecoverySmoke.csproj --configuration Release 2>&1 | Tee-Object -FilePath artifacts/client-recovery/client-recovery-smoke.log
+          if ($LASTEXITCODE -ne 0) { throw "ClientRecoverySmoke failed with exit code $LASTEXITCODE" }
+      - name: Upload Windows recovery smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-client-recovery-smoke-${{ github.sha }}
+          path: artifacts/client-recovery/client-recovery-smoke.log
+          if-no-files-found: warn

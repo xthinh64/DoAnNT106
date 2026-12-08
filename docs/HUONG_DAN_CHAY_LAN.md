@@ -15,7 +15,7 @@ Trong toàn bộ hướng dẫn, thay `192.168.1.10` bằng IPv4 thực tế c�
 Chỉ chuyển sang bước 2 sau khi đã áp dụng migration Elo và nâng quyền `UPDATE` cho `UserGameStats` theo [quy trình nâng cấp](ELO_POLICY_AND_VERIFICATION.md#persistence-and-deployment). Startup kiểm tra schema, InnoDB, unique key, counters và quyền thực tế bằng truy vấn chỉ đọc/EXPLAIN; không tự sửa database.
 
 1. Cài và khởi động **MySQL Server** trên máy A. MySQL Workbench là giao diện thực thi SQL.
-2. Trong Workbench, kết nối bằng tài khoản quản trị. Với database mới, chạy [onlinedb/game_auth.sql](../onlinedb/game_auth.sql) trước. Sau đó chạy [onlinedb/online_matches.sql](../onlinedb/online_matches.sql) để tạo bảng lưu trận. Với database đang dùng, chỉ cần chạy migration mới.
+2. Trong Workbench, kết nối bằng tài khoản quản trị. Với database mới, chạy lần lượt 3 file: [onlinedb/game_auth.sql](../onlinedb/game_auth.sql), [onlinedb/online_matches.sql](../onlinedb/online_matches.sql) và [onlinedb/elo_v1.sql](../onlinedb/elo_v1.sql). Với database đang dùng, chỉ cần chạy các migration còn thiếu.
 3. Tạo tài khoản ứng dụng và cấp quyền. Thay mật khẩu mẫu trước khi chạy. Nếu tài khoản đã tồn tại, bỏ qua `CREATE USER` và cấp thêm quyền cho bảng mới.
 
 ```sql
@@ -134,8 +134,8 @@ Nếu tất cả worker đang đầy hoặc không nhận trận, tìm trận m�
 
 1. Cho B/C vào cùng trận. Đi vài nước rồi kiểm tra hai bàn cờ khớp nhau. Trong tab **Vận hành**, ghi nhận worker nào tăng số phòng lúc tạo trận. Nếu chỉ có một trận thử, đó là worker hiển thị một phòng. Giữ worker còn lại ở trạng thái **Sẵn sàng**, với ít nhất một chỗ trống.
 2. Trong buổi test, dừng **đúng PID worker đang giữ phòng** trên máy A. Giữ Gateway, MySQL và hai client chạy.
-3. Hai client có thể hiện **Đang chuyển worker…** trong lúc Gateway tìm chỗ. Khi đồng bộ xong, kiểm tra quân cờ, lượt đi và đồng hồ. Đồng hồ vẫn tính thời gian trong lúc chuyển worker. Thử đi tiếp và kết thúc trận bằng đầu hàng hoặc đồng ý hòa.
-4. Trên database thử, kiểm tra dòng tương ứng trong `OnlineMatches`. `generation` tăng khi chuyển worker, `revision` tăng khi xác nhận thay đổi nghiệp vụ và `result` có một kết quả cuối cho mỗi phòng.
+3. Hai client hiển thị banner **Đang chuyển worker · Đồng hồ tạm dừng…** trong lúc Gateway tìm worker khỏe. Khi đồng bộ xong, kiểm tra quân cờ, lượt đi và đồng hồ: **đồng hồ đã được đóng băng và bù thời gian tạm dừng** trong lúc chuyển worker. Thử đi tiếp và kết thúc trận bằng đầu hàng hoặc đồng ý hòa để xác nhận điểm Elo được cộng/trừ đúng (khởi điểm `600`, `K=32`).
+4. Trên database thử, kiểm tra dòng tương ứng trong `OnlineMatches` và `UserGameStats`. `generation` tăng khi chuyển worker, `revision` tăng khi xác nhận thay đổi nghiệp vụ và `result` có đúng một kết quả cuối cho mỗi phòng.
 
 ```sql
 SELECT room_id, game_type, generation, revision, result
@@ -144,7 +144,11 @@ ORDER BY updated_at DESC
 LIMIT 10;
 ```
 
-Phép thử này áp dụng cho lỗi một worker. Giữ hai client kết nối với Gateway trong suốt bài thử.
+## 8. Thử phục hồi mất mạng (90 giây), Xem trực tiếp (Spectator) và Top 5 Elo
+
+1. **Mất mạng & Reconnect 90s:** Khi B và C đang đấu (đã đi tối thiểu 1 nước), tắt Wi-Fi trên máy B. Máy C nhận thông báo đối thủ mất kết nối và đồng hồ tạm dừng. Bật lại Wi-Fi trên máy B trong vòng 90 giây: client tự kết nối lại qua TCP KeepAlive / nút **Kết nối lại** và vào lại đúng ván đấu. Nếu để quá 90 giây, trận tự chốt `ABORTED` (không trừ Elo) và log `room.ended` ghi `cause_code=reconnect_expired`.
+2. **Xem trực tiếp (Spectator):** Đăng nhập bằng tài khoản thứ 3 ở sảnh, chọn phòng đang đấu trong bảng **PHÒNG ĐANG ĐẤU** và bấm **Vào xem phòng**. Xác nhận nhận đúng bàn cờ hiện tại, cập nhật nước đi/chat theo thời gian thực và bị chặn các thao tác đi cờ/đầu hàng/cầu hòa.
+3. **Bảng xếp hạng Top 5 Elo:** Trên sảnh `DashboardForm`, chuyển đổi qua lại 3 nút lọc **Cờ vua / Caro / Tất cả** ở mục **TOP 5 ELO** và xác nhận điểm Elo vừa chốt ở bước 7 cập nhật chính xác.
 
 ## Xử lý nhanh khi lỗi
 

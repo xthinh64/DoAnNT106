@@ -58,4 +58,30 @@ public sealed class AuthMonitorTests
         Assert.Equal(600, monitor.Failed);
         Assert.Equal(500, monitor.DrainEvents().Length);
     }
+
+    private sealed class LeaderboardService(IReadOnlyList<LeaderboardEntry> entries) : IAuthService, ILeaderboardReader
+    {
+        public Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct) =>
+            Task.FromResult(new AuthResponse(true, "ok", ""));
+        public Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(string gameMode, int limit = 5, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<LeaderboardEntry>>(entries.Where(e => e.GameMode == gameMode).Take(limit).ToArray());
+    }
+
+    [Fact]
+    public async Task Leaderboard_reader_is_forwarded_and_missing_reader_throws_explicitly()
+    {
+        var entries = new[]
+        {
+            new LeaderboardEntry(1, 1, "alice", "Alice", 632, "CHESS"),
+            new LeaderboardEntry(2, 2, "bob", "Bob", 600, "CHESS")
+        };
+        var monitor = new AuthMonitor(new LeaderboardService(entries));
+        var top = await monitor.GetTopEloAsync("CHESS", 5);
+        Assert.Equal(2, top.Count);
+        Assert.Equal("alice", top[0].Username);
+        Assert.Equal(632, top[0].Elo);
+
+        var withoutLeaderboard = new AuthMonitor(new Service((_, _) => Task.FromResult(new AuthResponse(true, "ok", ""))));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => withoutLeaderboard.GetTopEloAsync("CHESS", 5));
+    }
 }

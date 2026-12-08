@@ -1,8 +1,13 @@
-# Build output (previously tracked output is intentionally not removed here)
+# Build output
 **/bin/
 **/obj/
 **/__pycache__/
 TestResults/
+artifacts/
+release/
+.vscode/
+.vs/
+*.user
 # Engine binaries are installed locally by scripts/setup-stockfish.ps1
 Engines/Stockfish/*.exe
 # Never commit private keys or local credentials

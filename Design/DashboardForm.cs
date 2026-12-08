@@ -6,8 +6,8 @@ namespace OnlineChessGame
     public partial class DashboardForm : Form
     {
         private string playerName = "Kỳ thủ VN";
-        private int elo = 1200;
-        private int caroElo = 1200;
+        private int elo = PlayerProfile.DefaultElo;
+        private int caroElo = PlayerProfile.DefaultElo;
         private string? queuedMode;
         private long queueEpoch;
         private string? queueAttemptId;
@@ -18,6 +18,7 @@ namespace OnlineChessGame
         private readonly System.Windows.Forms.Timer roomsRefreshTimer = new() { Interval = 4000 };
         private DateTime queueStarted;
         private bool spectateRequested;
+        private string leaderboardMode = "CHESS";
         // === EVENT: Network Hooks sẵn sàng nối Socket TCP ===
         public event Action<string>? OnRankedQueueRequested;
         public event Action? OnCancelQueueRequested;
@@ -30,6 +31,7 @@ namespace OnlineChessGame
         {
             InitializeComponent();
             ConfigureActiveRoomsGrid();
+            ConfigureLeaderboardGrid();
             Activated += (_, _) => UpdatePlayerInfo();
             lblGuideBody.Text = "Elo nội bộ riêng cho Cờ vua / Caro (K=32). Mất kết nối giữa trận sẽ tạm dừng đồng hồ và giữ phòng tối đa 90 giây để người chơi trở lại.";
             queueTimer.Tick += (_, _) => lblQueueTimer.Text = $"Thời gian chờ: {(DateTime.UtcNow - queueStarted):mm\\:ss}";
@@ -44,6 +46,8 @@ namespace OnlineChessGame
             GameClient.Instance.OnMatchUnavailable += MatchUnavailable;
             GameClient.Instance.OnRecoveryFailed += RecoveryFailed;
             GameClient.Instance.OnActiveRoomsReceived += ActiveRoomsReceived;
+            GameClient.Instance.OnLeaderboardReceived += LeaderboardReceived;
+            GameClient.Instance.OnLeaderboardError += LeaderboardError;
             GameClient.Instance.OnSpectateJoined += SpectateJoined;
             Shown += async (_, _) => await ResumeSessionAsync();
             Disposed += (_, _) => DetachNetwork();
@@ -77,26 +81,30 @@ namespace OnlineChessGame
 
         private void ApplyCardRegions()
         {
-            lblAvatar.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, lblAvatar.Width, lblAvatar.Height), 23));
-            pnlElo.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, pnlElo.Width, pnlElo.Height), 6));
-            cardChess.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardChess.Width, cardChess.Height), 12));
-            pnlTagChess.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, pnlTagChess.Width, pnlTagChess.Height), 6));
-            cardCaro.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardCaro.Width, cardCaro.Height), 12));
-            pnlTagCaro.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, pnlTagCaro.Width, pnlTagCaro.Height), 6));
-            queuePanel.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, queuePanel.Width, queuePanel.Height), 12));
-            cardRooms.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardRooms.Width, cardRooms.Height), 12));
-            cardGuide.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardGuide.Width, cardGuide.Height), 12));
+            UIHelper.ApplyRoundedRegion(lblAvatar, 23);
+            UIHelper.ApplyRoundedRegion(pnlElo, 6);
+            UIHelper.ApplyRoundedRegion(cardChess, 12);
+            UIHelper.ApplyRoundedRegion(pnlTagChess, 6);
+            UIHelper.ApplyRoundedRegion(cardCaro, 12);
+            UIHelper.ApplyRoundedRegion(pnlTagCaro, 6);
+            UIHelper.ApplyRoundedRegion(queuePanel, 12);
+            UIHelper.ApplyRoundedRegion(cardRooms, 12);
+            UIHelper.ApplyRoundedRegion(cardLeaderboard, 12);
+            UIHelper.ApplyRoundedRegion(cardGuide, 12);
 
-            btnSoloChess.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSoloChess.Width, btnSoloChess.Height), 8));
-            btnRankedChess.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnRankedChess.Width, btnRankedChess.Height), 8));
-            btnSoloCaro.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSoloCaro.Width, btnSoloCaro.Height), 8));
-            btnRankedCaro.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnRankedCaro.Width, btnRankedCaro.Height), 8));
-            btnCancelQueue.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnCancelQueue.Width, btnCancelQueue.Height), 6));
-            btnReconnectLobby.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnReconnectLobby.Width, btnReconnectLobby.Height), 6));
-            btnRefreshRooms.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnRefreshRooms.Width, btnRefreshRooms.Height), 6));
-            btnSpectateRoom.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSpectateRoom.Width, btnSpectateRoom.Height), 6));
-            btnLogout.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnLogout.Width, btnLogout.Height), 8));
-            btnThemeToggle.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnThemeToggle.Width, btnThemeToggle.Height), 8));
+            UIHelper.ApplyRoundedRegion(btnSoloChess, 8);
+            UIHelper.ApplyRoundedRegion(btnRankedChess, 8);
+            UIHelper.ApplyRoundedRegion(btnSoloCaro, 8);
+            UIHelper.ApplyRoundedRegion(btnRankedCaro, 8);
+            UIHelper.ApplyRoundedRegion(btnCancelQueue, 6);
+            UIHelper.ApplyRoundedRegion(btnReconnectLobby, 6);
+            UIHelper.ApplyRoundedRegion(btnRefreshRooms, 6);
+            UIHelper.ApplyRoundedRegion(btnSpectateRoom, 6);
+            UIHelper.ApplyRoundedRegion(btnLbChess, 6);
+            UIHelper.ApplyRoundedRegion(btnLbCaro, 6);
+            UIHelper.ApplyRoundedRegion(btnLbAll, 6);
+            UIHelper.ApplyRoundedRegion(btnLogout, 8);
+            UIHelper.ApplyRoundedRegion(btnThemeToggle, 8);
         }
 
         private void ApplyCurrentTheme()
@@ -114,6 +122,7 @@ namespace OnlineChessGame
             lblModeHeader.ForeColor = ThemeColors.TextSecondary;
             lblRoomsHeader.ForeColor = ThemeColors.TextSecondary;
             lblRoomsStatus.ForeColor = ThemeColors.TextSecondary;
+            lblLeaderboardHeader.ForeColor = ThemeColors.TextSecondary;
             lblGuideHeader.ForeColor = ThemeColors.TextSecondary;
 
             cardChess.BackColor = ThemeColors.Surface;
@@ -147,6 +156,9 @@ namespace OnlineChessGame
             cardRooms.BackColor = ThemeColors.Surface;
             lblRoomsEmpty.BackColor = ThemeColors.Surface;
             lblRoomsEmpty.ForeColor = ThemeColors.TextSecondary;
+            cardLeaderboard.BackColor = ThemeColors.Surface;
+            lblLeaderboardEmpty.BackColor = ThemeColors.Surface;
+            lblLeaderboardEmpty.ForeColor = ThemeColors.TextSecondary;
 
             btnReconnectLobby.BackColor = ThemeColors.Warning;
             btnReconnectLobby.ForeColor = Color.White;
@@ -154,6 +166,7 @@ namespace OnlineChessGame
             btnRefreshRooms.ForeColor = ThemeColors.Primary;
             btnSpectateRoom.BackColor = ThemeColors.Primary;
             btnSpectateRoom.ForeColor = ThemeColors.TextOnPrimary;
+            UpdateLeaderboardFilterButtons();
 
             dgvActiveRooms.BackgroundColor = ThemeColors.Surface;
             dgvActiveRooms.GridColor = ThemeColors.Border;
@@ -161,12 +174,25 @@ namespace OnlineChessGame
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.ForeColor = ThemeColors.TextSecondary;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.SelectionBackColor = ThemeColors.SurfaceAlt;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.SelectionForeColor = ThemeColors.TextSecondary;
-            dgvActiveRooms.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            dgvActiveRooms.ColumnHeadersDefaultCellStyle.Font = ThemeColors.FontGridHeader;
             dgvActiveRooms.DefaultCellStyle.BackColor = ThemeColors.Surface;
             dgvActiveRooms.DefaultCellStyle.ForeColor = ThemeColors.TextPrimary;
             dgvActiveRooms.DefaultCellStyle.SelectionBackColor = ThemeColors.PrimaryLight;
             dgvActiveRooms.DefaultCellStyle.SelectionForeColor = ThemeColors.Primary;
-            dgvActiveRooms.DefaultCellStyle.Font = new Font("Segoe UI", 9.5F);
+            dgvActiveRooms.DefaultCellStyle.Font = ThemeColors.FontGridCell;
+
+            dgvLeaderboard.BackgroundColor = ThemeColors.Surface;
+            dgvLeaderboard.GridColor = ThemeColors.Border;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.BackColor = ThemeColors.SurfaceAlt;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.ForeColor = ThemeColors.TextSecondary;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionBackColor = ThemeColors.SurfaceAlt;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionForeColor = ThemeColors.TextSecondary;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.Font = ThemeColors.FontGridHeader;
+            dgvLeaderboard.DefaultCellStyle.BackColor = ThemeColors.Surface;
+            dgvLeaderboard.DefaultCellStyle.ForeColor = ThemeColors.TextPrimary;
+            dgvLeaderboard.DefaultCellStyle.SelectionBackColor = ThemeColors.Surface;
+            dgvLeaderboard.DefaultCellStyle.SelectionForeColor = ThemeColors.TextPrimary;
+            dgvLeaderboard.DefaultCellStyle.Font = ThemeColors.FontGridCell;
 
             btnThemeToggle.Text = ThemeColors.CurrentTheme == AppTheme.Light ? "Giao diện sáng" : "Giao diện tối";
             btnThemeToggle.BackColor = ThemeColors.CurrentTheme == AppTheme.Light ? Color.FromArgb(224, 238, 255) : Color.FromArgb(6, 78, 59);
@@ -229,8 +255,11 @@ namespace OnlineChessGame
             queuedMode = gameType;
             spectateRequested = false;
             cardRooms.Visible = false;
+            cardLeaderboard.Visible = false;
+            btnReconnectLobby.Enabled = false;
             btnRefreshRooms.Enabled = false;
             btnSpectateRoom.Enabled = false;
+            btnLbChess.Enabled = btnLbCaro.Enabled = btnLbAll.Enabled = false;
             btnSoloChess.Enabled = btnSoloCaro.Enabled = false;
             btnRankedChess.Enabled = btnRankedCaro.Enabled = false;
             lblQueueStatus.Text = gameType == "CHESS" ? "Đang tìm đối thủ Cờ Vua..." : "Đang tìm đối thủ Cờ Caro...";
@@ -271,11 +300,15 @@ namespace OnlineChessGame
             ++queueEpoch;
             queuedMode = null;
             queueAttemptId = null;
+            spectateRequested = false;
             queueTimer.Stop();
             queuePanel.Visible = false;
             cardRooms.Visible = true;
+            cardLeaderboard.Visible = true;
             cardGuide.Visible = true;
+            btnReconnectLobby.Enabled = true;
             btnRefreshRooms.Enabled = true;
+            btnLbChess.Enabled = btnLbCaro.Enabled = btnLbAll.Enabled = true;
             UpdateSpectateButtonState();
             btnSoloChess.Enabled = btnSoloCaro.Enabled = true;
             btnRankedChess.Enabled = btnRankedCaro.Enabled = true;
@@ -317,9 +350,10 @@ namespace OnlineChessGame
                 lblRoomsStatus.Text = "Đang kết nối máy chủ…";
                 await GameClient.Instance.ConnectAsync(AuthConnection.Player?.Username ?? playerName, lifetime.Token);
                 if (IsDisposed || lifetime.IsCancellationRequested) return;
-                btnReconnectLobby.Visible = false;
+                SetReconnectLobbyVisible(false);
                 roomsRefreshTimer.Start();
                 await RefreshActiveRoomsAsync();
+                await RefreshLeaderboardAsync();
             }
             catch (OperationCanceledException) { }
             catch (InvalidOperationException) { RecoveryFailed("Phiên đã hết hạn. Vui lòng đăng nhập lại."); }
@@ -327,9 +361,10 @@ namespace OnlineChessGame
             {
                 if (!IsDisposed)
                 {
-                    btnReconnectLobby.Visible = true;
-                    lblRoomsStatus.Text = "Mất kết nối — đang tự thử lại (90 giây)…";
+                    SetReconnectLobbyVisible(true);
+                    lblRoomsStatus.Text = "Mất kết nối — đang tự thử lại…";
                     lblGuideBody.Text = "Chưa kết nối được máy chủ. Hệ thống đang tự kết nối lại để khôi phục phòng chơi (nếu có), hoặc bấm 'Kết nối lại'.";
+                    ShowLeaderboardStatus("Mất kết nối máy chủ.");
                     GameClient.Instance.TriggerReconnectNow(AuthConnection.Player?.Username ?? playerName);
                 }
             }
@@ -337,9 +372,10 @@ namespace OnlineChessGame
             {
                 if (!IsDisposed)
                 {
-                    btnReconnectLobby.Visible = true;
-                    lblRoomsStatus.Text = "Chưa kết nối được máy chủ";
+                    SetReconnectLobbyVisible(true);
+                    lblRoomsStatus.Text = "Chưa kết nối máy chủ";
                     lblGuideBody.Text = "Chưa kết nối được máy chủ. Kiểm tra cấu hình hoặc chọn tìm trận để thử lại.";
+                    ShowLeaderboardStatus("Chưa kết nối máy chủ.");
                 }
             }
         }
@@ -368,10 +404,12 @@ namespace OnlineChessGame
                 if (IsDisposed || lifetime.IsCancellationRequested || openingBoard ||
                     connectionVersion != GameClient.Instance.ConnectionVersion || attempt != queueEpoch) return;
                 ResetQueue();
-                btnReconnectLobby.Visible = true;
+                spectateRequested = false;
+                SetReconnectLobbyVisible(true);
                 btnSpectateRoom.Enabled = false;
-                lblRoomsStatus.Text = "Mất kết nối — đang tự kết nối lại (90 giây)…";
+                lblRoomsStatus.Text = "Mất kết nối — đang thử lại…";
                 lblGuideBody.Text = "Mất kết nối. Đang kết nối lại và khôi phục ván (tối đa 90 giây)…";
+                ShowLeaderboardStatus("Mất kết nối máy chủ.");
             });
         }
 
@@ -390,6 +428,7 @@ namespace OnlineChessGame
                     {
                         spectateRequested = false;
                         lblRoomsStatus.Text = message;
+                        UpdateSpectateButtonState();
                         _ = RefreshActiveRoomsAsync();
                     }
                     return;
@@ -408,22 +447,132 @@ namespace OnlineChessGame
                 if (IsDisposed || lifetime.IsCancellationRequested || openingBoard ||
                     connectionVersion != GameClient.Instance.ConnectionVersion) return;
                 UpdatePlayerInfo();
-                btnReconnectLobby.Visible = false;
+                spectateRequested = false;
+                SetReconnectLobbyVisible(false);
                 roomsRefreshTimer.Start();
                 lblGuideBody.Text = "Đã kết nối lại máy chủ thành công. Nếu có phòng đang đấu dở, hệ thống sẽ tự mở lại bàn cờ.";
                 await RefreshActiveRoomsAsync();
+                await RefreshLeaderboardAsync();
             });
         }
 
         private void ConfigureActiveRoomsGrid()
         {
             dgvActiveRooms.Columns.Clear();
-            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "RoomId", HeaderText = "Mã phòng", FillWeight = 13 });
-            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "GameMode", HeaderText = "Chế độ", FillWeight = 12 });
-            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Player1", HeaderText = "Kỳ thủ 1 (Trắng / X)", FillWeight = 24 });
-            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Player2", HeaderText = "Kỳ thủ 2 (Đen / O)", FillWeight = 24 });
-            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Spectators", HeaderText = "Người xem", FillWeight = 10 });
+            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "RoomId", HeaderText = "Phòng", FillWeight = 13 });
+            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "GameMode", HeaderText = "Chế độ", FillWeight = 13 });
+            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Player1", HeaderText = "Kỳ thủ 1", FillWeight = 24 });
+            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Player2", HeaderText = "Kỳ thủ 2", FillWeight = 24 });
+            dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Spectators", HeaderText = "Xem", FillWeight = 9 });
             dgvActiveRooms.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Trạng thái", FillWeight = 17 });
+        }
+
+        private void SetReconnectLobbyVisible(bool visible)
+        {
+            btnReconnectLobby.Visible = visible;
+            lblRoomsStatus.Width = visible ? 158 : 258;
+        }
+
+        private void ShowLeaderboardStatus(string message)
+        {
+            dgvLeaderboard.Rows.Clear();
+            dgvLeaderboard.ClearSelection();
+            dgvLeaderboard.CurrentCell = null;
+            lblLeaderboardEmpty.Text = message;
+            lblLeaderboardEmpty.Visible = true;
+        }
+
+        private void ConfigureLeaderboardGrid()
+        {
+            dgvLeaderboard.Columns.Clear();
+            dgvLeaderboard.Columns.Add(new DataGridViewTextBoxColumn { Name = "Rank", HeaderText = "#", FillWeight = 16, SortMode = DataGridViewColumnSortMode.NotSortable });
+            dgvLeaderboard.Columns.Add(new DataGridViewTextBoxColumn { Name = "Player", HeaderText = "Kỳ thủ", FillWeight = 58, SortMode = DataGridViewColumnSortMode.NotSortable });
+            dgvLeaderboard.Columns.Add(new DataGridViewTextBoxColumn { Name = "Elo", HeaderText = "Elo", FillWeight = 26, SortMode = DataGridViewColumnSortMode.NotSortable });
+        }
+
+        private void UpdateLeaderboardFilterButtons()
+        {
+            ApplyFilterButtonStyle(btnLbChess, leaderboardMode == "CHESS");
+            ApplyFilterButtonStyle(btnLbCaro, leaderboardMode == "CARO");
+            ApplyFilterButtonStyle(btnLbAll, leaderboardMode == "ALL");
+        }
+
+        private static void ApplyFilterButtonStyle(Button button, bool active)
+        {
+            button.BackColor = active ? ThemeColors.Primary : ThemeColors.PrimaryLight;
+            button.ForeColor = active ? ThemeColors.TextOnPrimary : ThemeColors.Primary;
+        }
+
+        private void SelectLeaderboardMode(string mode)
+        {
+            if (queuedMode is not null || openingBoard) return;
+            leaderboardMode = mode;
+            UpdateLeaderboardFilterButtons();
+            if (!GameClient.Instance.IsConnected)
+            {
+                ShowLeaderboardStatus("Chưa kết nối máy chủ.");
+                return;
+            }
+            _ = RefreshLeaderboardAsync();
+        }
+
+        private void BtnLbChess_Click(object? sender, EventArgs e) => SelectLeaderboardMode("CHESS");
+        private void BtnLbCaro_Click(object? sender, EventArgs e) => SelectLeaderboardMode("CARO");
+        private void BtnLbAll_Click(object? sender, EventArgs e) => SelectLeaderboardMode("ALL");
+
+        private async Task RefreshLeaderboardAsync()
+        {
+            if (IsDisposed || lifetime.IsCancellationRequested) return;
+            if (!GameClient.Instance.IsConnected)
+            {
+                ShowLeaderboardStatus("Chưa kết nối máy chủ.");
+                return;
+            }
+            try
+            {
+                await GameClient.Instance.RequestLeaderboardAsync(leaderboardMode);
+            }
+            catch (IOException)
+            {
+                if (!IsDisposed) ShowLeaderboardStatus("Mất kết nối máy chủ.");
+            }
+        }
+
+        private void LeaderboardReceived(string gameMode, IReadOnlyList<LeaderboardEntry> entries)
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            long connectionVersion = GameClient.Instance.ConnectionVersion;
+            BeginInvoke(() =>
+            {
+                if (IsDisposed || lifetime.IsCancellationRequested || openingBoard ||
+                    connectionVersion != GameClient.Instance.ConnectionVersion) return;
+                if (!string.IsNullOrWhiteSpace(gameMode) &&
+                    !string.Equals(gameMode, leaderboardMode, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                dgvLeaderboard.Rows.Clear();
+                foreach (var entry in entries.Take(5))
+                {
+                    string display = string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.Username : entry.DisplayName;
+                    dgvLeaderboard.Rows.Add($"#{entry.Rank}", display, entry.Elo.ToString());
+                }
+                dgvLeaderboard.ClearSelection();
+                dgvLeaderboard.CurrentCell = null;
+                lblLeaderboardEmpty.Text = "Chưa có dữ liệu bảng xếp hạng.";
+                lblLeaderboardEmpty.Visible = entries.Count == 0;
+            });
+        }
+
+        private void LeaderboardError(string message)
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            long connectionVersion = GameClient.Instance.ConnectionVersion;
+            BeginInvoke(() =>
+            {
+                if (IsDisposed || lifetime.IsCancellationRequested || openingBoard ||
+                    connectionVersion != GameClient.Instance.ConnectionVersion) return;
+                ShowLeaderboardStatus(string.IsNullOrWhiteSpace(message) ? "Không thể tải bảng xếp hạng." : message);
+            });
         }
 
         private async Task RefreshActiveRoomsAsync()
@@ -449,6 +598,10 @@ namespace OnlineChessGame
                     connectionVersion != GameClient.Instance.ConnectionVersion) return;
 
                 string? selectedRoomId = (dgvActiveRooms.CurrentRow?.Tag as ActiveRoomInfo)?.RoomId;
+                int selectedCol = dgvActiveRooms.CurrentCell?.ColumnIndex ?? 0;
+                int firstDisplayed = dgvActiveRooms.FirstDisplayedScrollingRowIndex;
+                int restoreRowIndex = -1;
+
                 dgvActiveRooms.Rows.Clear();
                 foreach (var room in rooms)
                 {
@@ -460,15 +613,40 @@ namespace OnlineChessGame
                     int rowIndex = dgvActiveRooms.Rows.Add(shortCode, modeLabel, p1, p2, room.SpectatorCount.ToString(), statusText);
                     dgvActiveRooms.Rows[rowIndex].Tag = room;
                     if (selectedRoomId is not null && room.RoomId == selectedRoomId)
-                        dgvActiveRooms.Rows[rowIndex].Selected = true;
+                        restoreRowIndex = rowIndex;
+                }
+
+                if (restoreRowIndex >= 0 && restoreRowIndex < dgvActiveRooms.Rows.Count && dgvActiveRooms.ColumnCount > 0)
+                {
+                    dgvActiveRooms.ClearSelection();
+                    int col = Math.Clamp(selectedCol, 0, dgvActiveRooms.ColumnCount - 1);
+                    if (!dgvActiveRooms.Columns[col].Visible)
+                        col = dgvActiveRooms.Columns.Cast<DataGridViewColumn>().FirstOrDefault(c => c.Visible)?.Index ?? 0;
+                    if (dgvActiveRooms.Columns[col].Visible)
+                        dgvActiveRooms.CurrentCell = dgvActiveRooms.Rows[restoreRowIndex].Cells[col];
+                    dgvActiveRooms.Rows[restoreRowIndex].Selected = true;
+                }
+                else if (selectedRoomId is not null && dgvActiveRooms.Rows.Count > 0)
+                {
+                    // Phòng đang chọn đã kết thúc/biến mất: bỏ chọn thay vì tự nhảy sang dòng 0
+                    dgvActiveRooms.ClearSelection();
+                    dgvActiveRooms.CurrentCell = null;
+                }
+
+                if (cardRooms.Visible && dgvActiveRooms.Visible &&
+                    firstDisplayed >= 0 && firstDisplayed < dgvActiveRooms.Rows.Count &&
+                    (restoreRowIndex < 0 || restoreRowIndex >= firstDisplayed))
+                {
+                    try { dgvActiveRooms.FirstDisplayedScrollingRowIndex = firstDisplayed; }
+                    catch (Exception ex) when (ex is ArgumentOutOfRangeException or InvalidOperationException) { }
                 }
 
                 lblRoomsEmpty.Visible = rooms.Count == 0;
                 if (!spectateRequested)
                 {
                     lblRoomsStatus.Text = rooms.Count == 0
-                        ? "Hiện chưa có phòng nào đang hoạt động"
-                        : $"Đang có {rooms.Count} phòng hoạt động (chọn phòng để xem trực tiếp)";
+                        ? "Chưa có phòng"
+                        : $"{rooms.Count} phòng đang đấu";
                 }
                 UpdateSpectateButtonState();
             });
@@ -476,7 +654,7 @@ namespace OnlineChessGame
 
         private void UpdateSpectateButtonState()
         {
-            btnSpectateRoom.Enabled = queuedMode is null && !openingBoard &&
+            btnSpectateRoom.Enabled = queuedMode is null && !openingBoard && !spectateRequested &&
                 GameClient.Instance.IsConnected && dgvActiveRooms.CurrentRow?.Tag is ActiveRoomInfo;
         }
 
@@ -497,6 +675,7 @@ namespace OnlineChessGame
                 return;
             }
             _ = RefreshActiveRoomsAsync();
+            _ = RefreshLeaderboardAsync();
         }
 
         private void BtnReconnectLobby_Click(object? sender, EventArgs e)
@@ -511,27 +690,90 @@ namespace OnlineChessGame
 
         private async Task SpectateSelectedRoomAsync()
         {
-            if (queuedMode is not null || openingBoard || dgvActiveRooms.CurrentRow?.Tag is not ActiveRoomInfo selected) return;
+            if (queuedMode is not null || openingBoard || spectateRequested || dgvActiveRooms.CurrentRow?.Tag is not ActiveRoomInfo selected) return;
+            string myUsername = AuthConnection.Player?.Username ?? playerName;
+            bool isOwnRoom = string.Equals(selected.Player1, myUsername, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(selected.Player2, myUsername, StringComparison.OrdinalIgnoreCase);
+
+            spectateRequested = true;
+            UpdateSpectateButtonState();
+
+            if (isOwnRoom)
+            {
+                lblRoomsStatus.Text = "Đang khôi phục tư cách người chơi trong phòng của bạn…";
+                try
+                {
+                    // Buộc mở kết nối xác thực mới để server chạy TryResumePlayerAsync và gửi MATCH_FOUND|RESUME.
+                    await GameClient.Instance.ConnectAsync(myUsername, lifetime.Token, forceReconnect: true);
+                }
+                catch (OperationCanceledException)
+                {
+                    spectateRequested = false;
+                }
+                catch (InvalidOperationException)
+                {
+                    spectateRequested = false;
+                    RecoveryFailed("Phiên đã hết hạn. Vui lòng đăng nhập lại.");
+                }
+                catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or TimeoutException)
+                {
+                    spectateRequested = false;
+                    if (!IsDisposed)
+                    {
+                        SetReconnectLobbyVisible(true);
+                        lblRoomsStatus.Text = $"Không thể vào lại: {ex.Message}";
+                        lblGuideBody.Text = "Mất kết nối khi khôi phục phòng. Hệ thống đang tự thử kết nối lại (tối đa 90 giây)…";
+                        ShowLeaderboardStatus("Mất kết nối máy chủ.");
+                        GameClient.Instance.TriggerReconnectNow(myUsername);
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException or System.Security.Authentication.AuthenticationException)
+                {
+                    spectateRequested = false;
+                    if (!IsDisposed)
+                    {
+                        SetReconnectLobbyVisible(true);
+                        lblRoomsStatus.Text = $"Không thể vào lại: {ex.Message}";
+                    }
+                }
+                finally
+                {
+                    if (!IsDisposed && !openingBoard)
+                        UpdateSpectateButtonState();
+                }
+                return;
+            }
+
             try
             {
-                await GameClient.Instance.ConnectAsync(AuthConnection.Player?.Username ?? playerName, lifetime.Token);
-                if (IsDisposed || lifetime.IsCancellationRequested || openingBoard || !string.IsNullOrEmpty(GameClient.Instance.CurrentRoomId)) return;
-                string myUsername = AuthConnection.Player?.Username ?? playerName;
-                if (string.Equals(selected.Player1, myUsername, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(selected.Player2, myUsername, StringComparison.OrdinalIgnoreCase))
+                await GameClient.Instance.ConnectAsync(myUsername, lifetime.Token);
+                if (IsDisposed || lifetime.IsCancellationRequested || openingBoard || queuedMode is not null || !string.IsNullOrEmpty(GameClient.Instance.CurrentRoomId))
                 {
-                    // Nếu đây là phòng của chính người chơi (ví dụ socket cũ chưa kịp đóng), kết nối mới sẽ được server tự resume.
-                    lblRoomsStatus.Text = "Đang khôi phục tư cách người chơi trong phòng của bạn…";
+                    spectateRequested = false;
+                    if (!IsDisposed && !openingBoard) UpdateSpectateButtonState();
                     return;
                 }
-                spectateRequested = true;
                 lblRoomsStatus.Text = $"Đang vào xem phòng #{(selected.RoomId.Length > 8 ? selected.RoomId[..8] : selected.RoomId)}…";
                 await GameClient.Instance.JoinSpectateAsync(selected.RoomId);
             }
-            catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException or TimeoutException)
+            catch (OperationCanceledException)
             {
                 spectateRequested = false;
-                if (!IsDisposed) lblRoomsStatus.Text = $"Không thể vào xem phòng: {ex.Message}";
+                if (!IsDisposed && !openingBoard) UpdateSpectateButtonState();
+            }
+            catch (InvalidOperationException)
+            {
+                spectateRequested = false;
+                RecoveryFailed("Phiên đã hết hạn. Vui lòng đăng nhập lại.");
+            }
+            catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or TimeoutException or ArgumentException or System.Security.Authentication.AuthenticationException)
+            {
+                spectateRequested = false;
+                if (!IsDisposed)
+                {
+                    lblRoomsStatus.Text = $"Không thể vào xem phòng: {ex.Message}";
+                    UpdateSpectateButtonState();
+                }
             }
         }
 
@@ -571,9 +813,12 @@ namespace OnlineChessGame
             GameClient.Instance.OnReconnected -= GameReconnected;
             GameClient.Instance.OnMatchUnavailable -= MatchUnavailable;
             GameClient.Instance.OnActiveRoomsReceived -= ActiveRoomsReceived;
+            GameClient.Instance.OnLeaderboardReceived -= LeaderboardReceived;
+            GameClient.Instance.OnLeaderboardError -= LeaderboardError;
             GameClient.Instance.OnSpectateJoined -= SpectateJoined;
             queueTimer.Dispose();
             roomsRefreshTimer.Dispose();
+            lifetime.Dispose();
         }
     }
 }

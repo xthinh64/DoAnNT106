@@ -34,7 +34,7 @@ public class MySqlIntegrationTests
             await new MySqlCommand($"CREATE DATABASE `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", c).ExecuteNonQueryAsync();
             var builder = new MySqlConnectionStringBuilder(admin) { Database = name };
             ConnectionString = builder.ConnectionString;
-            await Sql("CREATE TABLE Users(user_id INT AUTO_INCREMENT PRIMARY KEY,username VARCHAR(50) UNIQUE NOT NULL,password_hash VARCHAR(255) NOT NULL,display_name VARCHAR(100)); CREATE TABLE UserGameStats(stat_id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,game_type ENUM('CHESS','CARO') NOT NULL,elo INT DEFAULT 1200,wins INT DEFAULT 0,losses INT DEFAULT 0,draws INT DEFAULT 0,FOREIGN KEY(user_id) REFERENCES Users(user_id) ON DELETE CASCADE, UNIQUE KEY unique_user_game(user_id,game_type));");
+            await Sql("CREATE TABLE Users(user_id INT AUTO_INCREMENT PRIMARY KEY,username VARCHAR(50) UNIQUE NOT NULL,password_hash VARCHAR(255) NOT NULL,display_name VARCHAR(100)); CREATE TABLE UserGameStats(stat_id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,game_type ENUM('CHESS','CARO') NOT NULL,elo INT DEFAULT 600,wins INT DEFAULT 0,losses INT DEFAULT 0,draws INT DEFAULT 0,FOREIGN KEY(user_id) REFERENCES Users(user_id) ON DELETE CASCADE, UNIQUE KEY unique_user_game(user_id,game_type));");
         }
         public async Task<object?> Sql(string sql)
         {
@@ -80,7 +80,7 @@ public class MySqlIntegrationTests
         Assert.Equal(signup.Player.UserId, signin.Player!.UserId);
         Assert.Equal("TLS Alice", signin.Player.DisplayName);
         Assert.Equal(1642, signin.Player.ChessElo);
-        Assert.Equal(1200, signin.Player.CaroElo);
+        Assert.Equal(600, signin.Player.CaroElo);
         var wrong = await client.SendAsync(new AuthRequest("signin", "tls_alice", "wrong password"));
         Assert.False(wrong.Success);
         Assert.Equal("invalid_credentials", wrong.Code);
@@ -138,7 +138,7 @@ public class MySqlIntegrationTests
         var signup = await service.HandleAsync(new AuthRequest("signup", " alice ", " pass word ", "Alice"), default);
         Assert.True(signup.Success, signup.Message);
         Assert.Equal("alice", signup.Player!.Username);
-        Assert.Equal(1200, signup.Player.ChessElo);
+        Assert.Equal(600, signup.Player.ChessElo);
         Assert.Equal(2L, Convert.ToInt64(await db.Sql("SELECT COUNT(*) FROM UserGameStats")));
         var stored = (string)(await db.Sql("SELECT password_hash FROM Users"))!;
         Assert.True(PasswordHasher.Verify(" pass word ", stored));

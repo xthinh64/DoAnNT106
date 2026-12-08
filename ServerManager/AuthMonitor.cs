@@ -3,7 +3,7 @@ using OnlineChessGame.Network;
 namespace OnlineChessGame.ServerManager;
 
 /// <summary>Bounded, sanitized operational events; never retain requests or player profiles.</summary>
-public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfileReader
+public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfileReader, ILeaderboardReader, IOperationalLog
 {
     private readonly object gate = new();
     private readonly Queue<string> events = new();
@@ -16,7 +16,7 @@ public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfi
         lock (gate)
         {
             if (events.Count == 500) events.Dequeue();
-            events.Enqueue($"[{DateTimeOffset.Now:HH:mm:ss}] {message}");
+            events.Enqueue($"[{DateTimeOffset.Now:HH:mm:ss}] {OperationalLog.Safe(message, 1024, field: false)}");
         }
     }
 
@@ -33,6 +33,10 @@ public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfi
     public Task<PlayerProfile?> ReadProfileAsync(int userId, CancellationToken ct) =>
         inner is IPlayerProfileReader reader ? reader.ReadProfileAsync(userId, ct)
             : throw new InvalidOperationException("Profile reader is not configured.");
+
+    public Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(string gameMode, int limit = 5, CancellationToken ct = default) =>
+        inner is ILeaderboardReader reader ? reader.GetTopEloAsync(gameMode, limit, ct)
+            : throw new InvalidOperationException("Leaderboard reader is not configured.");
 
     public async Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct)
     {

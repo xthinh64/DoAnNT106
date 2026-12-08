@@ -72,11 +72,16 @@ namespace OnlineChessGame
         public static readonly Font FontHeading = new("Segoe UI Semibold", 13F, FontStyle.Bold);
         public static readonly Font FontSubheading = new("Segoe UI Semibold", 11F, FontStyle.Bold);
         public static readonly Font FontBody = new("Segoe UI", 10F, FontStyle.Regular);
+        public static readonly Font FontBodyBold = new("Segoe UI", 10F, FontStyle.Bold);
         public static readonly Font FontSmall = new("Segoe UI", 9F, FontStyle.Regular);
         public static readonly Font FontButton = new("Segoe UI Semibold", 11F, FontStyle.Bold);
         public static readonly Font FontChat = new("Segoe UI", 9.5F, FontStyle.Regular);
+        public static readonly Font FontChatBold = new("Segoe UI", 9.5F, FontStyle.Bold);
+        public static readonly Font FontGridHeader = new("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+        public static readonly Font FontGridCell = new("Segoe UI", 9.5F, FontStyle.Regular);
         public static readonly Font FontBoardCoord = new("Segoe UI Semibold", 9F, FontStyle.Bold);
         public static readonly Font FontChessPiece = new("Segoe UI Symbol", 32F, FontStyle.Regular);
+        public static readonly Font FontPromotionPiece = new("Segoe UI Symbol", 11F, FontStyle.Bold);
 
         static ThemeColors()
         {
@@ -202,13 +207,50 @@ namespace OnlineChessGame
         public static System.Drawing.Drawing2D.GraphicsPath RoundedRect(Rectangle bounds, int radius)
         {
             var path = new System.Drawing.Drawing2D.GraphicsPath();
-            int d = radius * 2;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return path;
+
+            int r = Math.Min(radius, Math.Min(bounds.Width, bounds.Height) / 2);
+            if (r <= 0)
+            {
+                path.AddRectangle(bounds);
+                return path;
+            }
+
+            int d = r * 2;
             path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
             path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
             path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
             path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+
+        private static void DisposeControlRegion(object? sender, EventArgs e)
+        {
+            if (sender is Control control && control.Region is { } region)
+            {
+                control.Region = null;
+                region.Dispose();
+            }
+        }
+
+        public static void ApplyRoundedRegion(Control control, int radius)
+        {
+            if (control.Width <= 0 || control.Height <= 0) return;
+            if (radius <= 0)
+            {
+                var existing = control.Region;
+                control.Region = null;
+                existing?.Dispose();
+                return;
+            }
+            using var path = RoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius);
+            var oldRegion = control.Region;
+            control.Region = new Region(path);
+            oldRegion?.Dispose();
+            control.Disposed -= DisposeControlRegion;
+            control.Disposed += DisposeControlRegion;
         }
 
         public static Button CreateRoundedButton(string text, Color back, Color fore, int w, int h, int radius = 8)
@@ -227,7 +269,7 @@ namespace OnlineChessGame
             btn.FlatAppearance.BorderSize = 0;
             btn.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, 0.15f);
             btn.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(back, 0.15f);
-            btn.Region = new Region(RoundedRect(new Rectangle(0, 0, w, h), radius));
+            ApplyRoundedRegion(btn, radius);
             return btn;
         }
 
@@ -244,9 +286,10 @@ namespace OnlineChessGame
             {
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using var pen = new Pen(panel.ContainsFocus ? ThemeColors.BorderFocus : ThemeColors.Border, 1.5f);
-                e.Graphics.DrawPath(pen, RoundedRect(new Rectangle(0, 0, panel.Width - 1, panel.Height - 1), 8));
+                using var borderPath = RoundedRect(new Rectangle(0, 0, panel.Width - 1, panel.Height - 1), 8);
+                e.Graphics.DrawPath(pen, borderPath);
             };
-            panel.Region = new Region(RoundedRect(new Rectangle(0, 0, width, height), 8));
+            ApplyRoundedRegion(panel, 8);
 
             var tb = new TextBox
             {
