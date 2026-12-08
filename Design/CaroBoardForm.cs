@@ -23,6 +23,7 @@ namespace OnlineChessGame
         private bool localDisconnected = false;
         private string lastRecoveryNotice = string.Empty;
         private bool onlineDetached;
+        private bool leaving;
         private MatchState? onlineState;
         private long clockSampleAt;
 
@@ -35,6 +36,7 @@ namespace OnlineChessGame
         // Đồng hồ đếm ngược
         private int p1Time = 600;
         private int p2Time = 600;
+        private long? recoveryFrozenAt;
         private System.Windows.Forms.Timer? gameTimer;
         private System.Windows.Forms.Timer? botDelay;
         private string? outcome;
@@ -135,23 +137,23 @@ namespace OnlineChessGame
 
         private void ApplyCardRegions()
         {
-            boardPanel.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, boardPanel.Width, boardPanel.Height), 12));
-            cardOpp.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardOpp.Width, cardOpp.Height), 10));
-            cardPlayer.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, cardPlayer.Width, cardPlayer.Height), 10));
-            lblTurn.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, lblTurn.Width, lblTurn.Height), 8));
+            UIHelper.ApplyRoundedRegion(boardPanel, 12);
+            UIHelper.ApplyRoundedRegion(cardOpp, 10);
+            UIHelper.ApplyRoundedRegion(cardPlayer, 10);
+            UIHelper.ApplyRoundedRegion(lblTurn, 8);
 
-            lblAvatarOpp.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, lblAvatarOpp.Width, lblAvatarOpp.Height), 22));
-            lblAvatarPlayer.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, lblAvatarPlayer.Width, lblAvatarPlayer.Height), 22));
+            UIHelper.ApplyRoundedRegion(lblAvatarOpp, 22);
+            UIHelper.ApplyRoundedRegion(lblAvatarPlayer, 22);
 
-            pnlTimerOpp.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, pnlTimerOpp.Width, pnlTimerOpp.Height), 6));
-            pnlTimerPlayer.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, pnlTimerPlayer.Width, pnlTimerPlayer.Height), 6));
+            UIHelper.ApplyRoundedRegion(pnlTimerOpp, 6);
+            UIHelper.ApplyRoundedRegion(pnlTimerPlayer, 6);
 
-            btnDraw.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnDraw.Width, btnDraw.Height), 8));
-            btnSurr.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSurr.Width, btnSurr.Height), 8));
-            btnReconnect.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnReconnect.Width, btnReconnect.Height), 8));
-            btnLeave.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnLeave.Width, btnLeave.Height), 8));
-            btnThemeToggle.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnThemeToggle.Width, btnThemeToggle.Height), 8));
-            btnSend.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnSend.Width, btnSend.Height), 6));
+            UIHelper.ApplyRoundedRegion(btnDraw, 8);
+            UIHelper.ApplyRoundedRegion(btnSurr, 8);
+            UIHelper.ApplyRoundedRegion(btnReconnect, 8);
+            UIHelper.ApplyRoundedRegion(btnLeave, 8);
+            UIHelper.ApplyRoundedRegion(btnThemeToggle, 8);
+            UIHelper.ApplyRoundedRegion(btnSend, 6);
         }
 
         private void ApplyCurrentTheme()
@@ -226,7 +228,8 @@ namespace OnlineChessGame
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
             using var borderPen = new Pen(ThemeColors.Border, 1.5f);
-            g.DrawPath(borderPen, UIHelper.RoundedRect(new Rectangle(0, 0, BOARD_PX - 1, BOARD_PX - 1), 12));
+            using var borderPath = UIHelper.RoundedRect(new Rectangle(0, 0, BOARD_PX - 1, BOARD_PX - 1), 12);
+            g.DrawPath(borderPen, borderPath);
 
             // Tọa độ Cột A..O và Dòng 1..15
             using var coordBrush = new SolidBrush(ThemeColors.CaroCoordText);
@@ -273,6 +276,9 @@ namespace OnlineChessGame
 
             // Vẽ các quân cờ đã đánh
             int radius = CELL / 2 - 4;
+            using var penX = new Pen(ThemeColors.CaroPieceX, 3.5f);
+            using var penO = new Pen(ThemeColors.CaroPieceO, 3.5f);
+            using var ringPen = new Pen(ThemeColors.TextSecondary, 1f);
             for (int r = 0; r < BOARD_SIZE; r++)
             {
                 for (int c = 0; c < BOARD_SIZE; c++)
@@ -283,9 +289,7 @@ namespace OnlineChessGame
                     int px = MARGIN + c * CELL;
                     int py = MARGIN + r * CELL;
 
-                    Color pieceColor = piece == 1 ? ThemeColors.CaroPieceX : ThemeColors.CaroPieceO;
-
-                    using var piecePen = new Pen(pieceColor, 3.5f);
+                    Pen piecePen = piece == 1 ? penX : penO;
                     if (piece == 1)
                     {
                         g.DrawLine(piecePen, px - radius + 3, py - radius + 3, px + radius - 3, py + radius - 3);
@@ -295,7 +299,6 @@ namespace OnlineChessGame
 
                     if (lastMove.HasValue && lastMove.Value.r == r && lastMove.Value.c == c)
                     {
-                        using var ringPen = new Pen(ThemeColors.TextSecondary, 1f);
                         g.DrawEllipse(ringPen, px - radius - 2, py - radius - 2, (radius + 2) * 2, (radius + 2) * 2);
                     }
                 }
@@ -305,7 +308,7 @@ namespace OnlineChessGame
         private void BoardPanel_Click(object? sender, MouseEventArgs e)
         {
             boardPanel.Focus();
-            if (isSpectating || gameOver || !isPlayerTurn || !isSolo && (localDisconnected || onlineState is null || GameClient.Instance.IsRecovering)) return;
+            if (leaving || onlineDetached || isSpectating || gameOver || !isPlayerTurn || !isSolo && (localDisconnected || onlineState is null || GameClient.Instance.IsRecovering)) return;
 
             int col = (int)Math.Round((double)(e.X - MARGIN) / CELL);
             int row = (int)Math.Round((double)(e.Y - MARGIN) / CELL);
@@ -471,6 +474,7 @@ namespace OnlineChessGame
 
         private void SendChat()
         {
+            if (leaving || onlineDetached) return;
             string msg = txtChat.Text.Trim();
             if (string.IsNullOrEmpty(msg)) return;
 
@@ -481,7 +485,7 @@ namespace OnlineChessGame
 
         public void AddChatMessage(string sender, string message)
         {
-            rtbChat.SelectionFont = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            rtbChat.SelectionFont = ThemeColors.FontChatBold;
             rtbChat.SelectionColor = sender is "He thong" or "Hệ thống" ? ThemeColors.Accent : ThemeColors.Primary;
             rtbChat.AppendText($"{sender}: ");
 
@@ -516,14 +520,14 @@ namespace OnlineChessGame
                 if (!isFirstPlayer) ScheduleBotMove();
                 return;
             }
-            if (isSpectating || gameOver || localDisconnected || GameClient.Instance.IsRecovering) return;
+            if (leaving || onlineDetached || isSpectating || gameOver || localDisconnected || GameClient.Instance.IsRecovering) return;
             OnDrawRequest?.Invoke();
             AddChatMessage("Hệ thống", "Bạn đã gửi lời đề nghị cầu hòa.");
         }
 
         private void BtnSurr_Click(object? sender, EventArgs e)
         {
-            if (isSpectating || gameOver || (!isSolo && (localDisconnected || GameClient.Instance.IsRecovering))) return;
+            if (leaving || onlineDetached || isSpectating || gameOver || (!isSolo && (localDisconnected || GameClient.Instance.IsRecovering))) return;
             var confirm = MessageBox.Show("Ban co chac chan muon dau hang van co Caro nay?", "Xac nhan",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm == DialogResult.Yes)
@@ -535,7 +539,7 @@ namespace OnlineChessGame
 
         private void BtnReconnect_Click(object? sender, EventArgs e)
         {
-            if (isSolo || gameOver) return;
+            if (leaving || onlineDetached || isSolo || gameOver) return;
             lblTurn.Text = "Đang thử kết nối lại phòng chơi…";
             AddChatMessage("Hệ thống", "Đang chủ động kết nối lại tới máy chủ…");
             GameClient.Instance.TriggerReconnectNow(p1Name);
@@ -543,7 +547,14 @@ namespace OnlineChessGame
 
         private async void BtnLeave_Click(object? sender, EventArgs e)
         {
+            if (leaving) return;
+            leaving = true;
             btnLeave.Enabled = false;
+            btnDraw.Enabled = false;
+            btnSurr.Enabled = false;
+            btnReconnect.Enabled = false;
+            txtChat.Enabled = false;
+            btnSend.Enabled = false;
             botDelay?.Stop();
             gameTimer?.Stop();
             await LeaveOnlineGameAsync();
@@ -602,6 +613,7 @@ namespace OnlineChessGame
             GameClient.Instance.OnRecoveryFailed += RecoveryFailed;
             GameClient.Instance.OnMatchState += OnlineStateReceived;
             GameClient.Instance.OnRecovering += OnlineRecovering;
+            GameClient.Instance.OnErrorReceived += OnlineErrorReceived;
             GameClient.Instance.OnSpectateLeft += OnlineSpectateLeft;
             gameTimer = new System.Windows.Forms.Timer { Interval = 250 };
             gameTimer.Tick += (_, _) => UpdateOnlineClocks();
@@ -632,6 +644,11 @@ namespace OnlineChessGame
         private void OnlineChatReceived(string sender, string message) => RunOnUi(() => AddChatMessage(sender, message));
         private void OnlineStateReceived(MatchState state, string message) => RunOnUi(() => ApplyOnlineState(state, message));
         private void OnlineRecovering() => RunOnUi(() => ShowRecoveringStatus(GameClient.Instance.RecoveryStatusMessage));
+        private void OnlineErrorReceived(string message) => RunOnUi(() =>
+        {
+            if (!string.IsNullOrWhiteSpace(message))
+                AddChatMessage("Hệ thống", $"Lỗi: {message}");
+        });
 
         private void OnlineMatchResumed(string roomId, string opponent, int oppElo, bool isFirst, string gameMode) => RunOnUi(() =>
         {
@@ -747,6 +764,7 @@ namespace OnlineChessGame
             onlineState = state;
             isPlayerTurn = state.Turn == (isFirstPlayer ? 1 : 2);
             clockSampleAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            recoveryFrozenAt = GameClient.Instance.IsRecovering ? state.ObservedAt : null;
             UpdateOnlineActionControls();
             UpdateOnlineClocks();
             if (wasDisconnected && message.Length == 0)
@@ -770,12 +788,25 @@ namespace OnlineChessGame
                 UpdateTurnBanner();
                 return;
             }
-            if (onlineState is not { } state || GameClient.Instance.IsRecovering) return;
-            long now = state.ObservedAt + (long)System.Diagnostics.Stopwatch.GetElapsedTime(clockSampleAt).TotalMilliseconds;
+            if (onlineState is not { } state) return;
+            long now;
+            if (GameClient.Instance.IsRecovering)
+            {
+                now = recoveryFrozenAt ??= state.ObservedAt + (long)System.Diagnostics.Stopwatch.GetElapsedTime(clockSampleAt).TotalMilliseconds;
+            }
+            else
+            {
+                recoveryFrozenAt = null;
+                now = state.ObservedAt + (long)System.Diagnostics.Stopwatch.GetElapsedTime(clockSampleAt).TotalMilliseconds;
+            }
             lblTimerPlayer.Text = TimeSpan.FromSeconds((state.Remaining(isFirstPlayer ? 1 : 2, now) + 999) / 1000).ToString(@"mm\:ss");
             lblTimerOpp.Text = TimeSpan.FromSeconds((state.Remaining(isFirstPlayer ? 2 : 1, now) + 999) / 1000).ToString(@"mm\:ss");
         }
-        private void OnlineSurrenderReceived(string _) => RunOnUi(() => EndGame(isSpectating ? $"{p2Name} đã đầu hàng." : $"{p2Name} đã đầu hàng. Bạn chiến thắng!"));
+        private void OnlineSurrenderReceived(string sender) => RunOnUi(() =>
+        {
+            string who = string.IsNullOrWhiteSpace(sender) ? (isSpectating ? "Một kỳ thủ" : p2Name) : sender;
+            EndGame(isSpectating ? $"{who} đã đầu hàng." : $"{who} đã đầu hàng. Bạn chiến thắng!");
+        });
         private void OnlineDrawRequestReceived(string requester) => RunOnUi(() =>
         {
             if (isSpectating) return;
@@ -843,6 +874,7 @@ namespace OnlineChessGame
             GameClient.Instance.OnMatchState -= OnlineStateReceived;
             GameClient.Instance.OnRecovering -= OnlineRecovering;
             GameClient.Instance.OnRecoveryFailed -= RecoveryFailed;
+            GameClient.Instance.OnErrorReceived -= OnlineErrorReceived;
             GameClient.Instance.OnSpectateLeft -= OnlineSpectateLeft;
         }
 

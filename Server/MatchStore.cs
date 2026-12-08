@@ -17,6 +17,8 @@ public interface IMatchStore
 {
     Task CreateAsync(string roomId, string mode, int firstId, int secondId, MatchState state, CancellationToken ct);
     Task<MatchState?> ReadAsync(string roomId, CancellationToken ct);
+    // Non-terminal updates (next.Result is null) must persist next verbatim with Rating cleared;
+    // DurableMatches skips a read-back on non-terminal updates and only reads back terminal enrichments (Elo Rating).
     Task<bool> UpdateAsync(string roomId, MatchState previous, MatchState next, CancellationToken ct);
 
     Task<IReadOnlyList<OpenMatchRecord>> ReadOpenMatchesAsync(CancellationToken ct);
@@ -75,11 +77,11 @@ public sealed class MySqlMatchStore(string connectionString) : IMatchStore
             var ratings = new Dictionary<int, int>();
             foreach (int id in new[] { first, second }.Order())
             {
-                await using var seed = new MySqlCommand("INSERT INTO UserGameStats(user_id,game_type,elo,wins,losses,draws) VALUES(@u,@m,1200,0,0,0) ON DUPLICATE KEY UPDATE user_id=user_id", connection, tx);
-                seed.Parameters.AddWithValue("@u", id); seed.Parameters.AddWithValue("@m", mode);
+                await using var seed = new MySqlCommand("INSERT INTO UserGameStats(user_id,game_type,elo,wins,losses,draws) VALUES(@u,@m,@defaultElo,0,0,0) ON DUPLICATE KEY UPDATE user_id=user_id", connection, tx);
+                seed.Parameters.AddWithValue("@u", id); seed.Parameters.AddWithValue("@m", mode); seed.Parameters.AddWithValue("@defaultElo", EloPolicy.DefaultRating);
                 await seed.ExecuteNonQueryAsync(ct);
-                await using var stat = new MySqlCommand("SELECT COALESCE(elo,1200) FROM UserGameStats WHERE user_id=@u AND game_type=@m FOR UPDATE", connection, tx);
-                stat.Parameters.AddWithValue("@u", id); stat.Parameters.AddWithValue("@m", mode);
+                await using var stat = new MySqlCommand("SELECT COALESCE(elo,@defaultElo) FROM UserGameStats WHERE user_id=@u AND game_type=@m FOR UPDATE", connection, tx);
+                stat.Parameters.AddWithValue("@u", id); stat.Parameters.AddWithValue("@m", mode); stat.Parameters.AddWithValue("@defaultElo", EloPolicy.DefaultRating);
                 ratings[id] = Convert.ToInt32(await stat.ExecuteScalarAsync(ct));
             }
             double score = next.Result == "FIRST" ? 1 : next.Result == "DRAW" ? 0.5 : 0;

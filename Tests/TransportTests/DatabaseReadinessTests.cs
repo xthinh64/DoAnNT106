@@ -32,17 +32,20 @@ public sealed class DatabaseReadinessTests
                 var start = new MatchState(1,0,"",1,600000,600000,1,1);
                 await store.CreateAsync("least-privilege", "CHESS", 1, 2, start, ct);
                 Assert.True(await store.UpdateAsync("least-privilege", start, start with { Revision=1, Result="FIRST" }, ct));
-                Assert.Equal(1216, (await new OnlineChessGame.Auth.MySqlAuthService(config.ConnectionString).ReadProfileAsync(1,ct))!.ChessElo);
+                Assert.Equal(616, (await new OnlineChessGame.Auth.MySqlAuthService(config.ConnectionString).ReadProfileAsync(1,ct))!.ChessElo);
                 // Exercise the production decorator chains against persisted MySQL ratings.
                 foreach (bool gui in new[] { false, true })
                 {
                     OnlineChessGame.Network.IAuthService auth = new OnlineChessGame.Auth.AuthAdmissionService(new OnlineChessGame.Auth.MySqlAuthService(config.ConnectionString));
                     if (gui) auth = new OnlineChessGame.ServerManager.AuthMonitor(auth);
                     var sessions = new OnlineChessGame.Network.GameSessions(auth);
-                    var old = new OnlineChessGame.Network.PlayerProfile(1,"test1","",1200,1200);
+                    var old = new OnlineChessGame.Network.PlayerProfile(1,"test1","",600,600);
                     string login = sessions.CreateSession(old);
-                    Assert.Equal(1216, (await sessions.RefreshAsync(old,ct)).ChessElo);
-                    Assert.Equal(1216, (await sessions.RefreshAsync(sessions.Consume(sessions.IssueTicket(login)!)!,ct)).ChessElo);
+                    Assert.Equal(616, (await sessions.RefreshAsync(old,ct)).ChessElo);
+                    Assert.Equal(616, (await sessions.RefreshAsync(sessions.Consume(sessions.IssueTicket(login)!)!,ct)).ChessElo);
+                    var top = await ((OnlineChessGame.Network.ILeaderboardReader)auth).GetTopEloAsync("CHESS", 5, ct);
+                    Assert.Equal(616, top[0].Elo);
+                    Assert.Equal(1, top[0].UserId);
                 }
             }
             finally { await Sql($"DROP USER '{user}'@'127.0.0.1'"); }

@@ -35,4 +35,13 @@ public class AuthServiceTests
         Assert.False(result.Success);
         Assert.Equal("invalid_request", result.Code);
     }
+
+    [Theory]
+    [InlineData("XYZ")]
+    [InlineData("chess; DROP TABLE Users")]
+    public async Task InvalidLeaderboardModeIsRejectedBeforeDatabaseAccess(string mode)
+    {
+        var service = new MySqlAuthService("Server=127.0.0.1;Port=1");
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetTopEloAsync(mode, 5, default));
+    }
 }

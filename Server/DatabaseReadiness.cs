@@ -45,8 +45,8 @@ public static class DatabaseReadiness
             // without executing DML, firing triggers, acquiring write locks or touching rows.
             await Read("EXPLAIN INSERT INTO Users(username,password_hash,display_name) VALUES ('readiness','unused','unused')");
             if (allowLegacyMigration) await Read("EXPLAIN UPDATE Users SET password_hash='unused' WHERE user_id=0");
-            await Read("EXPLAIN INSERT INTO UserGameStats(user_id,game_type,elo,wins,losses,draws) VALUES (0,'CHESS',1200,0,0,0)");
-            await Read("EXPLAIN UPDATE UserGameStats SET user_id=user_id,elo=1200,wins=0,losses=0,draws=0 WHERE user_id=0 AND game_type='CHESS'");
+            await Read($"EXPLAIN INSERT INTO UserGameStats(user_id,game_type,elo,wins,losses,draws) VALUES (0,'CHESS',{EloPolicy.DefaultRating},0,0,0)");
+            await Read($"EXPLAIN UPDATE UserGameStats SET user_id=user_id,elo={EloPolicy.DefaultRating},wins=0,losses=0,draws=0 WHERE user_id=0 AND game_type='CHESS'");
             await Read("EXPLAIN INSERT INTO OnlineMatches(room_id,game_type,first_user_id,second_user_id,generation,revision,snapshot,result) VALUES ('readiness','CHESS',0,0,1,0,'{}',NULL)");
             await Read("EXPLAIN UPDATE OnlineMatches SET generation=1,revision=0,snapshot='{}',result=NULL WHERE room_id='readiness'");
         }

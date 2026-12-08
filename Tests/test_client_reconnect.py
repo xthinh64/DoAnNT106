@@ -69,5 +69,29 @@ class ClientReconnectTests(unittest.TestCase):
         self.assertIn('OnActiveRoomsReceived', dashboard)
         self.assertIn('OnSpectateJoined', dashboard)
 
+    def test_phase4_6_client_ux_and_transport_hardening(self):
+        chess = (ROOT / 'Design/ChessBoardForm.cs').read_text(encoding='utf-8-sig')
+        caro = (ROOT / 'Design/CaroBoardForm.cs').read_text(encoding='utf-8-sig')
+        dashboard = (ROOT / 'Design/DashboardForm.cs').read_text(encoding='utf-8-sig')
+        client = (ROOT / 'Design/GameClient.cs').read_text(encoding='utf-8-sig')
+        # 4.6.1: In-room ERROR emits OnErrorReceived instead of returning out of ListenLoopAsync
+        self.assertIn('OnErrorReceived', client)
+        self.assertIn('OnErrorReceived', chess)
+        self.assertIn('OnErrorReceived', caro)
+        error_case = client.split('case PacketType.ERROR:', 1)[1].split('case PacketType.MATCH_FOUND:', 1)[0]
+        self.assertNotIn('return;', error_case)
+        # 4.6.2: CurrentCell restored on refresh & own room forces reconnect for resume
+        self.assertIn('dgvActiveRooms.CurrentCell =', dashboard)
+        self.assertIn('forceReconnect: true', dashboard)
+        # 4.6.3: OnlineSurrenderReceived uses sender & ChessBoardForm BtnLeave guards double-click
+        for board in [chess, caro]:
+            self.assertIn('OnlineSurrenderReceived(string sender)', board)
+            self.assertIn('if (leaving) return;', board)
+            self.assertIn('btnLeave.Enabled = false;', board)
+        # 4.6.4: SendAsync timeout & TCP KeepAlive
+        self.assertIn('SendTimeout', client)
+        self.assertIn('SocketOptionName.KeepAlive', client)
+        self.assertIn('SocketOptionName.TcpKeepAliveTime', client)
+
 if __name__ == '__main__':
     unittest.main()

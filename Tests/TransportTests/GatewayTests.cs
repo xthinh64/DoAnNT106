@@ -103,8 +103,9 @@ public sealed class GatewayTests
         await workers.WaitUntilReadyAsync(ct);
 
         var auth = new CountingAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var context = SslStreamCertificateContext.Create(leaf, new X509Certificate2Collection(root), offline: true);
-        await using var server = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0);
+        await using var server = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0);
         server.Start(ct);
         var login = new AuthRequest("signin", "alice", "test-password");
         await Assert.ThrowsAsync<AuthenticationException>(() => new GatewayClient($"127.0.0.1:{server.Port}").SendAsync(login, ct));
@@ -136,6 +137,10 @@ public sealed class GatewayTests
         Assert.Equal(WorkerStatus.Draining, workers.GetSnapshot(0).Status);
         string caro = await MatchAsync(c, d, "CARO", ct);
         Assert.NotEqual(chess, caro);
+        var lifecycle = monitor.DrainEvents();
+        Assert.Contains(lifecycle, line => line.Contains("room.created") && line.Contains(chess) && line.Contains("CHESS") && line.Contains("Client #1") && line.Contains("Client #3"));
+        Assert.Contains(lifecycle, line => line.Contains("room.created") && line.Contains(caro) && line.Contains("CARO") && line.Contains("Client #4") && line.Contains("Client #5"));
+        Assert.DoesNotContain(lifecycle, line => line.Contains("test-password") || line.Contains(ticket.Token!));
         Assert.Equal(1, workers.GetSnapshot(0).ReservedRooms);
         Assert.Equal(1, workers.GetSnapshot(1).ReservedRooms);
         await WaitForAsync(() => workers.GetSnapshot(0).Sessions == 2 && workers.GetSnapshot(1).Sessions == 2, ct);
@@ -174,9 +179,14 @@ public sealed class GatewayTests
         Assert.Equal(PacketType.ERROR, (await GameWire.ReadAsync<GamePacket>(h, ct))?.Type);
         Assert.Equal(2, workers.GetSnapshot(1).ReservedRooms);
 
+        Assert.DoesNotContain(monitor.DrainEvents(), line => line.Contains("room.created") && line.Contains("Client #8"));
         workers.SetDraining(0, false);
-        await MatchAsync(g, h, "CARO", ct);
-        Assert.Equal(1, workers.GetSnapshot(0).ReservedRooms);
+        var lastRoom = await MatchAsync(g, h, "CARO", ct);
+        monitor.DrainEvents();
+        await GameWire.WriteAsync(g, new GamePacket(PacketType.LEAVE_ROOM, RoomId: lastRoom), ct);
+        Assert.Equal(PacketType.OPPONENT_LEFT, (await GameWire.ReadAsync<GamePacket>(h, ct))?.Type);
+        Assert.Contains(monitor.DrainEvents(), line => line.Contains("room.exited") && line.Contains(lastRoom));
+        Assert.Equal(0, workers.GetSnapshot(0).ReservedRooms);
     }
 
     private static async Task WaitForAsync(Func<bool> condition, CancellationToken ct)
@@ -263,8 +273,9 @@ public sealed class GatewayTests
         await workers.WaitUntilReadyAsync(ct);
 
         var auth = new CountingAuth();
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(auth);
         var context = SslStreamCertificateContext.Create(leaf, new X509Certificate2Collection(root), offline: true);
-        await using var server = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), auth, workers, 0);
+        await using var server = new GameServer(IPAddress.Loopback, context, new GameSessions(auth), monitor, workers, 0);
         server.Start(ct);
         var client = new GatewayClient($"127.0.0.1:{server.Port}", root);
 

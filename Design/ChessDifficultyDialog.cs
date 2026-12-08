@@ -19,7 +19,7 @@ internal sealed class ChessDifficultyDialog : Form
         var title = new Label
         {
             Text = "Chọn trình độ máy",
-            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
+            Font = ThemeColors.FontTitle,
             ForeColor = ThemeColors.TextPrimary,
             AutoSize = true,
             Location = new Point(24, 20)
@@ -29,7 +29,7 @@ internal sealed class ChessDifficultyDialog : Form
         var subtitle = new Label
         {
             Text = "Bạn có thể đổi mức độ bằng cách quay lại sảnh và mở ván mới.",
-            Font = new Font("Segoe UI", 10F),
+            Font = ThemeColors.FontBody,
             ForeColor = ThemeColors.TextSecondary,
             AutoSize = true,
             Location = new Point(26, 58)
@@ -44,7 +44,7 @@ internal sealed class ChessDifficultyDialog : Form
             {
                 Text = local ? difficulty.DisplayName : $"{difficulty.DisplayName}  •  Elo khoảng {difficulty.DisplayElo}\r\n{difficulty.Description}",
                 Tag = difficulty,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Font = ThemeColors.FontBodyBold,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(14, 0, 8, 0),
                 FlatStyle = FlatStyle.Flat,

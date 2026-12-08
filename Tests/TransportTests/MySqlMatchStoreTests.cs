@@ -26,7 +26,7 @@ public sealed class MySqlMatchStoreTests
             await using var count = new MySqlCommand("SELECT COUNT(*) FROM UserGameStats",db);
             Assert.Equal(10L,Convert.ToInt64(await count.ExecuteScalarAsync(ct)));
             var profile = await new OnlineChessGame.Auth.MySqlAuthService(db.ConnectionString).ReadProfileAsync(1,ct);
-            Assert.Equal(1450,profile!.ChessElo); Assert.Equal(1200,profile.CaroElo);
+            Assert.Equal(1450,profile!.ChessElo); Assert.Equal(600,profile.CaroElo);
         });
 
     [DisposableDatabaseFact]
@@ -44,7 +44,7 @@ public sealed class MySqlMatchStoreTests
             await using (var reader = await query.ExecuteReaderAsync(ct))
             {
                 Assert.True(await reader.ReadAsync(ct));
-                Assert.Equal(results[0] ? 1216 : 1184, reader.GetInt32(0));
+                Assert.Equal(results[0] ? 616 : 584, reader.GetInt32(0));
                 Assert.Equal(results[0] ? 1 : 0, reader.GetInt32(1));
                 Assert.Equal(results[0] ? 0 : 1, reader.GetInt32(2));
                 Assert.Equal(0, reader.GetInt32(3));
@@ -64,7 +64,7 @@ public sealed class MySqlMatchStoreTests
                 new MySqlMatchStore(db.ConnectionString).UpdateAsync("two",start,start with { Revision=1,Result="SECOND" },ct));
             var settled = (await store.ReadAsync("two",ct))!;
             Assert.Equal(EloPolicy.Version, settled.Rating!.Policy);
-            Assert.Equal(1216, settled.Rating.SecondAfter);
+            Assert.Equal(616, settled.Rating.SecondAfter);
             await store.CreateAsync("caro","CARO",1,2,start,ct);
             Assert.True(await store.UpdateAsync("caro",start,start with { Revision=1,Result="SECOND" },ct));
             await store.CreateAsync("abort","CARO",1,2,start,ct);
@@ -76,10 +76,10 @@ public sealed class MySqlMatchStoreTests
             await using var query = new MySqlCommand("SELECT game_type,elo,wins,losses,draws FROM UserGameStats WHERE user_id=1 ORDER BY game_type",db);
             await using var row = await query.ExecuteReaderAsync(ct);
             Assert.True(await row.ReadAsync(ct));
-            Assert.Equal("CHESS",row.GetString(0)); Assert.InRange(row.GetInt32(1),1215,1216);
+            Assert.Equal("CHESS",row.GetString(0)); Assert.InRange(row.GetInt32(1),615,616);
             Assert.Equal(1,row.GetInt32(2)); Assert.Equal(0,row.GetInt32(3)); Assert.Equal(1,row.GetInt32(4));
             Assert.True(await row.ReadAsync(ct));
-            Assert.Equal("CARO",row.GetString(0)); Assert.Equal(1184,row.GetInt32(1));
+            Assert.Equal("CARO",row.GetString(0)); Assert.Equal(584,row.GetInt32(1));
             Assert.Equal(0,row.GetInt32(2)); Assert.Equal(1,row.GetInt32(3)); Assert.Equal(0,row.GetInt32(4));
         });
 

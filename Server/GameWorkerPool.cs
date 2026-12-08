@@ -203,8 +203,17 @@ public sealed class GameWorkerPool : IAsyncDisposable
         }
     }
 
+    private Func<GameRoom, CancellationToken, Task>? beforeOpenRoomHook;
+    internal Func<GameRoom, CancellationToken, Task>? BeforeOpenRoomHook
+    {
+        get => Volatile.Read(ref beforeOpenRoomHook);
+        set => Volatile.Write(ref beforeOpenRoomHook, value);
+    }
+
     internal async Task<WorkerRoom> OpenRoomAsync(GameRoom room, CancellationToken ct, bool isFailover = false)
     {
+        if (BeforeOpenRoomHook is { } hook)
+            await hook(room, ct);
         var tried = new HashSet<Worker>();
         bool opening = false;
         try

@@ -8,14 +8,11 @@ GitHub Actions tại `.github/workflows/build-release.yml` tạo file
 `client-config.json`. Người chơi giải nén rồi mở `OnlineChessGame.exe`.
 Người chơi không cần chạy PowerShell, cài .NET SDK hay tải Stockfish riêng.
 
-Stockfish chạy trên máy người chơi cho chế độ Solo. Game server đã có hàng chờ,
-chuyển nước đi và chat. Gateway TCP/TLS `8888` phục vụ cả auth và gameplay.
-Hai worker chạy nội bộ trên loopback. Cập nhật client và server cùng phiên bản.
-Worker xác nhận nước đi và Gateway lưu trạng thái, kết quả trong MySQL. Ghép theo Elo và cập nhật Elo sau trận chưa có.
+Stockfish chạy trên máy người chơi cho chế độ Solo. Game server đã có hàng chờ FIFO, chuyển nước đi, chat, xem trực tiếp (Spectator), bảng xếp hạng Top 5 Elo và lật bàn cờ theo màu quân. Gateway TCP/TLS `8888` phục vụ cả auth và gameplay. Hai worker chạy nội bộ trên loopback (`9001`/`9002`). Cập nhật client và server cùng phiên bản. Worker xác nhận luật/đồng hồ và Gateway lưu trạng thái, kết quả, đồng thời cập nhật Elo nội bộ (`K=32`, khởi điểm `600`, tách riêng `CHESS`/`CARO`) trong cùng transaction MySQL. Hỗ trợ phục hồi khi một worker dừng giữa trận (`Generation+1`, đóng băng đồng hồ) và giữ phòng tối đa 90 giây khi client mất kết nối. Ghép trận theo biên độ Elo thuộc phần mở rộng (hiện ghép FIFO hai tài khoản khác nhau cùng chế độ).
 
 ## Chuẩn bị VPS trước khi phát hành client
 
-1. Trên VPS Linux x64, chuẩn bị MySQL, schema và quyền `OnlineMatches` theo [hướng dẫn database](HUONG_DAN_CHAY_LAN.md#1-máy-a-chuẩn-bị-mysql). Tạo thư mục
+1. Trên VPS Linux x64, chuẩn bị MySQL với đủ 3 script schema/migration (`onlinedb/game_auth.sql`, `onlinedb/online_matches.sql`, `onlinedb/elo_v1.sql`) và cấp đủ quyền `SELECT, INSERT` trên `Users`, `SELECT, INSERT, UPDATE` trên `UserGameStats` và `OnlineMatches` theo [hướng dẫn database](HUONG_DAN_CHAY_LAN.md#1-máy-a-chuẩn-bị-mysql) và [chính sách Elo](ELO_POLICY_AND_VERIFICATION.md#persistence-and-deployment). Tạo thư mục
    server riêng, chẳng hạn `/opt/onlinechess`, và đưa gói server vào đó. Có thể
    tạo gói ban đầu bằng `dotnet publish Server/OnlineChessGame.Server.csproj
    -c Release -r linux-x64 --self-contained true -o release/server` trên máy
@@ -42,9 +39,11 @@ Worker xác nhận nước đi và Gateway lưu trạng thái, kết quả trong
 
 Đặt `CHESS_BIND_ADDRESS=0.0.0.0` và `CHESS_CERT_HOSTS=192.168.1.10,chess.example.com` (thay bằng địa chỉ thực), cùng `CHESS_CERT_PATH` và `CHESS_CERT_PASSWORD`, rồi chạy server với `--create-cert`. Danh sách SAN phân cách bằng dấu phẩy, không chứa URL, cổng hoặc địa chỉ wildcard. Cấu hình client tin cậy chứng chỉ công khai qua kênh an toàn theo hướng dẫn LAN; không phân phối PFX/khóa riêng. Tạo lại PFX không tự cập nhật chứng chỉ tin cậy đã phân phối cho client. Internet production nên dùng chứng chỉ CA công cộng.
 
-## Tạo GitHub Release
+## Kiểm tra CI và Tạo GitHub Release
 
-Vào GitHub → Actions → **Build downloadable client and Linux server** →
+Trước khi phát hành, workflow CI tự động tại `.github/workflows/ci.yml` chạy trên mọi `pull_request` và `push` vào `main` (build server Linux + chạy gate MySQL/Transport/Auth/ServerManager/Caro/Python và build WinForms + Chess/Stockfish + `ClientRecoverySmoke` trên Windows).
+
+Khi CI đã xanh, vào GitHub → Actions → **Build downloadable client and Linux server** (`.github/workflows/build-release.yml`) →
 **Run workflow**, điền:
 
 - `release_tag`: ví dụ `v1.0.0` (mỗi lần phát hành dùng tag mới).

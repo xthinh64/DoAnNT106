@@ -31,9 +31,9 @@ namespace OnlineChessGame
         private void CenterCard()
         {
             card.Location = new Point(Math.Max(16, (ClientSize.Width - card.Width) / 2), Math.Max(16, (ClientSize.Height - card.Height) / 2));
-            card.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, card.Width, card.Height), 16));
-            btnLogin.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnLogin.Width, btnLogin.Height), 10));
-            btnThemeToggle.Region = new Region(UIHelper.RoundedRect(new Rectangle(0, 0, btnThemeToggle.Width, btnThemeToggle.Height), 8));
+            UIHelper.ApplyRoundedRegion(card, 16);
+            UIHelper.ApplyRoundedRegion(btnLogin, 10);
+            UIHelper.ApplyRoundedRegion(btnThemeToggle, 8);
         }
 
         private void LoginForm_Resize(object? sender, EventArgs e)

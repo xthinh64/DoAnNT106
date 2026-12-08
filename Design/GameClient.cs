@@ -7,9 +7,11 @@ namespace OnlineChessGame;
 public sealed class GameClient
 {
     public static GameClient Instance { get; } = new();
+    private static TimeSpan _sendTimeout = TimeSpan.FromSeconds(5);
+    public static TimeSpan SendTimeout => _sendTimeout;
 
-    private TcpClient? _tcp;
-    private SslStream? _stream;
+    private volatile TcpClient? _tcp;
+    private volatile SslStream? _stream;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private CancellationTokenSource _lifetime = new();
@@ -46,17 +48,19 @@ public sealed class GameClient
     public event Action<string>? OnOpponentLeft;
     public event Action? OnDisconnected;
     public event Action<string>? OnMatchUnavailable;
+    public event Action<string>? OnErrorReceived;
     public event Action<MatchState, string>? OnMatchState;
     public event Action? OnRecovering;
 
-    // --- THÊM 4 EVENT CHO BẢNG XẾP HẠNG & CHẾ ĐỘ KHÁCH ---
-    public event Action<IReadOnlyList<LeaderboardEntry>>? OnLeaderboardReceived;
+    // --- THÊM EVENT CHO BẢNG XẾP HẠNG & CHẾ ĐỘ KHÁCH ---
+    public event Action<string, IReadOnlyList<LeaderboardEntry>>? OnLeaderboardReceived;
+    public event Action<string>? OnLeaderboardError;
     public event Action<IReadOnlyList<ActiveRoomInfo>>? OnActiveRoomsReceived;
     // Tham số: roomId, player1, player1Elo, player2, player2Elo, gameMode, state
     public event Action<string, string, int, string, int, string, MatchState?>? OnSpectateJoined;
     public event Action? OnSpectateLeft;
 
-    public async Task ConnectAsync(string username, CancellationToken ct = default)
+    public async Task ConnectAsync(string username, CancellationToken ct = default, bool forceReconnect = false)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
         ct = linked.Token;
@@ -64,7 +68,7 @@ public sealed class GameClient
         try
         {
             ct.ThrowIfCancellationRequested();
-            if (IsConnected && authenticatedSession == AuthConnection.SessionToken) return;
+            if (!forceReconnect && IsConnected && authenticatedSession == AuthConnection.SessionToken) return;
             if (authenticatedSession != AuthConnection.SessionToken)
             {
                 abandonedRoomId = null;
@@ -86,6 +90,7 @@ public sealed class GameClient
                 var ticket = await gateway.RequestTicketAsync(session, deadline.Token);
                 if (ticket.Token is null) throw new InvalidOperationException("Phiên game hết hạn. Vui lòng đăng nhập lại.");
                 tls = await gateway.ConnectAsync(tcp, deadline.Token);
+                ConfigureKeepAlive(tcp);
                 await GameWire.WriteAsync(tls, new GatewayRequest(GatewayRequest.CurrentVersion, "game", Token: ticket.Token), deadline.Token);
                 var reply = await GameWire.ReadAsync<GamePacket>(tls, deadline.Token);
                 if (reply?.Type != PacketType.AUTHENTICATED)
@@ -100,11 +105,18 @@ public sealed class GameClient
                 _ = Task.Run(() => ListenLoopAsync(tcp, tls));
                 OnReconnected?.Invoke();
             }
-            catch
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
             {
+                if (ReferenceEquals(tcp, _tcp)) CloseTransport();
                 tls?.Dispose();
                 tcp.Dispose();
+                throw new TimeoutException("Kết nối tới máy chủ quá thời gian chờ.", ex);
+            }
+            catch
+            {
                 if (ReferenceEquals(tcp, _tcp)) CloseTransport();
+                tls?.Dispose();
+                tcp.Dispose();
                 throw;
             }
         }
@@ -199,12 +211,23 @@ public sealed class GameClient
                 switch (packet.Type)
                 {
                     case PacketType.ERROR:
-                        if (string.IsNullOrEmpty(CurrentRoomId))
+                        if (string.Equals(packet.Sender, "LEADERBOARD", StringComparison.OrdinalIgnoreCase))
+                        {
+                            OnLeaderboardError?.Invoke(string.IsNullOrWhiteSpace(packet.Payload)
+                                ? "Không thể tải bảng xếp hạng."
+                                : packet.Payload);
+                        }
+                        else if (string.IsNullOrEmpty(CurrentRoomId))
                         {
                             OnMatchUnavailable?.Invoke(packet.Payload);
-                            break;
                         }
-                        return;
+                        else
+                        {
+                            OnErrorReceived?.Invoke(string.IsNullOrWhiteSpace(packet.Payload)
+                                ? "Đã xảy ra lỗi từ máy chủ."
+                                : packet.Payload);
+                        }
+                        break;
                     case PacketType.MATCH_FOUND:
                         {
                             _pendingResumeProbeRoomId = null;
@@ -276,8 +299,14 @@ public sealed class GameClient
                         OnOpponentLeft?.Invoke(packet.Payload);
                         break;
                     case PacketType.LEADERBOARD_DATA:
-                        OnLeaderboardReceived?.Invoke(packet.Leaderboard ?? Array.Empty<LeaderboardEntry>());
-                        break;
+                        {
+                            var entries = packet.Leaderboard ?? Array.Empty<LeaderboardEntry>();
+                            string mode = !string.IsNullOrWhiteSpace(packet.GameMode)
+                                ? packet.GameMode
+                                : (entries.Count > 0 ? entries[0].GameMode : "CHESS");
+                            OnLeaderboardReceived?.Invoke(mode, entries);
+                            break;
+                        }
 
                     case PacketType.ACTIVE_ROOMS_DATA:
                         if (!string.IsNullOrEmpty(_pendingResumeProbeRoomId))
@@ -305,6 +334,7 @@ public sealed class GameClient
                             MatchSide = 0;
                             CurrentMatchState = packet.State;
                             IsRecovering = false;
+                            RecoveryStatusMessage = string.Empty;
 
                             var names = (packet.Sender ?? "").Split('|');
                             string p1 = names.Length > 0 && !string.IsNullOrWhiteSpace(names[0]) ? names[0] : "Player 1";
@@ -355,6 +385,7 @@ public sealed class GameClient
 
     public void Disconnect()
     {
+        CloseTransport();
         _lifetime.Cancel();
         _lifetime = new CancellationTokenSource();
         try { _retryDelayCts?.Cancel(); } catch (ObjectDisposedException) { }
@@ -362,7 +393,6 @@ public sealed class GameClient
         _reconnectTask = null;
         ReconnectDeadlineUtc = null;
         _pendingResumeProbeRoomId = null;
-        CloseTransport();
         CurrentRoomId = string.Empty;
         CurrentMatchState = null;
         IsResumedMatch = false;
@@ -392,9 +422,12 @@ public sealed class GameClient
         try
         {
             if (!string.IsNullOrEmpty(room) && IsConnected)
-                await SendAsync(new GamePacket(PacketType.LEAVE_ROOM, RoomId: room)).WaitAsync(TimeSpan.FromSeconds(3));
+            {
+                using var leaveTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                await SendAsync(new GamePacket(PacketType.LEAVE_ROOM, RoomId: room), leaveTimeout.Token);
+            }
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException) { CloseTransport(); }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException) { CloseTransport(); }
     }
 
     private void CloseTransport()
@@ -408,10 +441,27 @@ public sealed class GameClient
         tcp?.Dispose();
     }
 
-    public async Task SendAsync(GamePacket packet)
+    private static void ConfigureKeepAlive(TcpClient tcp)
     {
+        try
+        {
+            tcp.NoDelay = true;
+            // 15s idle + 3 * 5s probes = ~30s silent-drop detection, well inside the 90s recovery window.
+            tcp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            tcp.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 15);
+            tcp.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 5);
+            tcp.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+        }
+        catch (Exception ex) when (ex is SocketException or PlatformNotSupportedException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public async Task SendAsync(GamePacket packet, CancellationToken ct = default)
+    {
+        var tcp = _tcp;
         var stream = _stream;
-        if (stream is null || _tcp is not { Connected: true })
+        if (stream is null || tcp is not { Connected: true })
             throw new IOException("Chưa kết nối game server.");
 
         var outbound = packet with
@@ -420,11 +470,30 @@ public sealed class GameClient
             RoomId = string.IsNullOrEmpty(packet.RoomId) ? CurrentRoomId : packet.RoomId
         };
 
-        await _sendLock.WaitAsync();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(_sendTimeout);
+        bool entered = false;
+        bool writeStarted = false;
         try
         {
-            if (!ReferenceEquals(stream, _stream)) throw new IOException("Kết nối game đã thay đổi.");
-            await GameWire.WriteAsync(stream, outbound);
+            await _sendLock.WaitAsync(deadline.Token);
+            entered = true;
+            if (!ReferenceEquals(tcp, _tcp) || !ReferenceEquals(stream, _stream))
+                throw new IOException("Kết nối game đã thay đổi.");
+            writeStarted = true;
+            await GameWire.WriteAsync(stream, outbound, deadline.Token);
+        }
+        catch (OperationCanceledException exception)
+        {
+            // Any cancellation after writeStarted may leave a partial TLS frame on the stream.
+            // Dispose the socket without clearing _tcp so ListenLoopAsync triggers disconnect/reconnect cleanly.
+            if (writeStarted && ReferenceEquals(tcp, _tcp) && ReferenceEquals(stream, _stream))
+            {
+                try { tcp.Dispose(); }
+                catch (ObjectDisposedException) { }
+            }
+            if (ct.IsCancellationRequested) throw;
+            throw new IOException("Gửi dữ liệu tới game server quá thời gian chờ.", exception);
         }
         catch (ObjectDisposedException exception)
         {
@@ -432,7 +501,7 @@ public sealed class GameClient
         }
         finally
         {
-            _sendLock.Release();
+            if (entered) _sendLock.Release();
         }
     }
 
@@ -459,10 +528,10 @@ public sealed class GameClient
         {
             try
             {
-                await SendAsync(new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: room))
-                    .WaitAsync(TimeSpan.FromSeconds(3));
+                using var leaveTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                await SendAsync(new GamePacket(PacketType.LEAVE_SPECTATE, RoomId: room), leaveTimeout.Token);
             }
-            catch (Exception ex) when (ex is IOException or TimeoutException)
+            catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException)
             {
                 CloseTransport();
             }
