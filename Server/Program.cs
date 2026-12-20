@@ -39,7 +39,7 @@ try
     string connection = Required("CHESS_DB_CONNECTION");
     bool allowLegacy = string.Equals(Environment.GetEnvironmentVariable("AUTH_ALLOW_LEGACY_MIGRATION"), "true", StringComparison.OrdinalIgnoreCase);
     await DatabaseReadiness.CheckAsync(connection, allowLegacyMigration: allowLegacy);
-    var service = new AuthAdmissionService(new MySqlAuthService(connection, allowLegacyMigration: allowLegacy));
+    var service = new DisplayNameFilterService(new AuthAdmissionService(new MySqlAuthService(connection, allowLegacyMigration: allowLegacy)));
     var sessions = new GameSessions(service);
     // One shared global budget for both workers: max 4 active, burst 20, refill 5/s; no queue.
     using var stop = new CancellationTokenSource();

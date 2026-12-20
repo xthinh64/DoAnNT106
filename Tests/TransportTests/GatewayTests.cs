@@ -324,4 +324,66 @@ public sealed class GatewayTests
         Assert.Equal(PacketType.ERROR, (await GameWire.ReadAsync<GamePacket>(first, ct))?.Type);
         Assert.Equal(PacketType.ERROR, (await GameWire.ReadAsync<GamePacket>(second, ct))?.Type);
     }
+
+    [Fact]
+    public async Task GatewayEnforcesDisplayNameFilterAndGrantsSessionOnlyAfterRename()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = deadline.Token;
+        using var rootKey = RSA.Create(2048);
+        var caRequest = new CertificateRequest("CN=Test Filter CA", rootKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        caRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+        using var root = caRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1));
+        using var leafKey = RSA.Create(2048);
+        var leafRequest = new CertificateRequest("CN=127.0.0.1", leafKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddIpAddress(IPAddress.Loopback);
+        leafRequest.CertificateExtensions.Add(san.Build());
+        using var issued = leafRequest.Create(root, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1),
+            RandomNumberGenerator.GetBytes(16));
+        using var withKey = issued.CopyWithPrivateKey(leafKey);
+        using var leaf = new X509Certificate2(withKey.Export(X509ContentType.Pfx), (string?)null, X509KeyStorageFlags.UserKeySet);
+
+        var baseAuth = new DuplicateDisplayStubAuth();
+        var filtered = new OnlineChessGame.Auth.DisplayNameFilterService(baseAuth);
+        var monitor = new OnlineChessGame.ServerManager.AuthMonitor(filtered);
+        var context = SslStreamCertificateContext.Create(leaf, new X509Certificate2Collection(root), offline: true);
+        await using var workers = new GameWorkerPool(capacity: 1);
+        await using var server = new GameServer(IPAddress.Loopback, context, new GameSessions(monitor), monitor, workers, 0);
+        server.Start(ct);
+
+        var client = new GatewayClient($"127.0.0.1:{server.Port}", root);
+
+        var alice = await client.SendAsync(new AuthRequest("signin", "alice", "secret"), ct);
+        Assert.True(alice.Success);
+        Assert.NotNull(alice.SessionToken);
+        Assert.Equal("Minh", alice.Player!.DisplayName);
+
+        var bobBlocked = await client.SendAsync(new AuthRequest("signin", "bob", "secret"), ct);
+        Assert.False(bobBlocked.Success);
+        Assert.Equal("display_name_duplicate", bobBlocked.Code);
+        Assert.Null(bobBlocked.SessionToken);
+
+        var bobTaken = await client.SendAsync(new AuthRequest("signin", "bob", "secret", "minh"), ct);
+        Assert.False(bobTaken.Success);
+        Assert.Equal("display_name_taken", bobTaken.Code);
+        Assert.Null(bobTaken.SessionToken);
+
+        var bobRenamed = await client.SendAsync(new AuthRequest("signin", "bob", "secret", "Minh 2"), ct);
+        Assert.True(bobRenamed.Success);
+        Assert.Equal("ok", bobRenamed.Code);
+        Assert.NotNull(bobRenamed.SessionToken);
+        Assert.Equal("Minh 2", bobRenamed.Player!.DisplayName);
+    }
+
+    private sealed class DuplicateDisplayStubAuth : IAuthService
+    {
+        public Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct) => request.Username switch
+        {
+            "alice" when request.Password == "secret" => Task.FromResult(new AuthResponse(true, "ok", "Signed in.", new PlayerProfile(1, "alice", "Minh", 600, 600))),
+            "bob" when request.Password == "secret" => Task.FromResult(new AuthResponse(true, "ok", "Signed in.", new PlayerProfile(2, "bob", "Minh", 600, 600))),
+            _ => Task.FromResult(new AuthResponse(false, "invalid_credentials", "Invalid credentials."))
+        };
+    }
 }

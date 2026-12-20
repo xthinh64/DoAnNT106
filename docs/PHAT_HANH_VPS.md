@@ -12,7 +12,7 @@ Stockfish chạy trên máy người chơi cho chế độ Solo. Game server đ�
 
 ## Chuẩn bị VPS trước khi phát hành client
 
-1. Trên VPS Linux x64, chuẩn bị MySQL với đủ 3 script schema/migration (`onlinedb/game_auth.sql`, `onlinedb/online_matches.sql`, `onlinedb/elo_v1.sql`) và cấp đủ quyền `SELECT, INSERT` trên `Users`, `SELECT, INSERT, UPDATE` trên `UserGameStats` và `OnlineMatches` theo [hướng dẫn database](HUONG_DAN_CHAY_LAN.md#1-máy-a-chuẩn-bị-mysql) và [chính sách Elo](ELO_POLICY_AND_VERIFICATION.md#persistence-and-deployment). Tạo thư mục
+1. Trên VPS Linux x64, chuẩn bị MySQL với đủ 3 script schema/migration (`onlinedb/game_auth.sql`, `onlinedb/online_matches.sql`, `onlinedb/elo_v1.sql`) và cấp đủ quyền `SELECT, INSERT, UPDATE(display_name)` trên `Users`, `SELECT, INSERT, UPDATE` trên `UserGameStats` và `OnlineMatches` theo [hướng dẫn database](HUONG_DAN_CHAY_LAN.md#1-máy-a-chuẩn-bị-mysql) và [chính sách Elo](ELO_POLICY_AND_VERIFICATION.md#persistence-and-deployment). Tạo thư mục
    server riêng, chẳng hạn `/opt/onlinechess`, và đưa gói server vào đó. Có thể
    tạo gói ban đầu bằng `dotnet publish Server/OnlineChessGame.Server.csproj
    -c Release -r linux-x64 --self-contained true -o release/server` trên máy

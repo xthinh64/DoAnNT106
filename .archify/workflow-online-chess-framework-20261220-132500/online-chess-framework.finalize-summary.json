@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+    "sha256": "ee25188865e114146d8c43059f44c0d92abc4f9a585da27b1fd0b9ecedaf137e",
+    "bytes": 12972
+  },
+  "artifact": {
+    "path": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+    "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+    "bytes": 978735
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "skipped"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.finalize.json",
+    "summaryReceipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.finalize-summary.json",
+    "browserCheckReceipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-20T06:26:55.776Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.5 → 3.4.0. A previous check at 2026-12-20T06:26:55.776Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2512,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

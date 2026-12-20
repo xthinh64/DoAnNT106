@@ -72,14 +72,15 @@ namespace OnlineChessGame
             //
             // lblSub
             //
-            this.lblSub.Font = new System.Drawing.Font("Segoe UI", 11.5F);
-            this.lblSub.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
+            this.lblSub.Font = new System.Drawing.Font("Segoe UI", 11F);
+            this.lblSub.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             this.lblSub.Location = new System.Drawing.Point(40, 72);
             this.lblSub.Name = "lblSub";
             this.lblSub.Size = new System.Drawing.Size(480, 24);
             this.lblSub.TabIndex = 1;
             this.lblSub.Text = "Tạo tài khoản để bắt đầu chơi Cờ vua và Caro.";
             this.lblSub.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblSub.UseMnemonic = false;
             //
             // lblUser
             //

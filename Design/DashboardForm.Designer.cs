@@ -116,52 +116,53 @@ namespace OnlineChessGame
             //
             // pnlElo
             //
-            this.pnlElo.BackColor = System.Drawing.Color.FromArgb(40, 255, 255, 255);
+            this.pnlElo.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             this.pnlElo.Controls.Add(this.lblElo);
-            this.pnlElo.Location = new System.Drawing.Point(86, 42);
+            this.pnlElo.Location = new System.Drawing.Point(86, 46);
             this.pnlElo.Name = "pnlElo";
-            this.pnlElo.Size = new System.Drawing.Size(260, 22);
+            this.pnlElo.Size = new System.Drawing.Size(340, 26);
             this.pnlElo.TabIndex = 2;
             //
             // lblElo
             //
             this.lblElo.Dock = System.Windows.Forms.DockStyle.Fill;
             this.lblElo.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.lblElo.ForeColor = System.Drawing.Color.White;
+            this.lblElo.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             this.lblElo.Location = new System.Drawing.Point(0, 0);
             this.lblElo.Name = "lblElo";
-            this.lblElo.Size = new System.Drawing.Size(100, 22);
+            this.lblElo.Padding = new System.Windows.Forms.Padding(10, 0, 10, 0);
+            this.lblElo.Size = new System.Drawing.Size(340, 26);
             this.lblElo.TabIndex = 0;
             this.lblElo.Text = "Elo: 1200";
-            this.lblElo.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lblElo.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             //
             // btnThemeToggle
             //
-            this.btnThemeToggle.BackColor = System.Drawing.Color.FromArgb(224, 238, 255);
+            this.btnThemeToggle.BackColor = System.Drawing.Color.FromArgb(232, 241, 255);
             this.btnThemeToggle.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnThemeToggle.FlatAppearance.BorderSize = 0;
             this.btnThemeToggle.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnThemeToggle.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.btnThemeToggle.ForeColor = System.Drawing.Color.FromArgb(37, 99, 235);
-            this.btnThemeToggle.Location = new System.Drawing.Point(794, 24);
+            this.btnThemeToggle.Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold);
+            this.btnThemeToggle.ForeColor = System.Drawing.Color.FromArgb(29, 78, 216);
+            this.btnThemeToggle.Location = new System.Drawing.Point(798, 26);
             this.btnThemeToggle.Name = "btnThemeToggle";
-            this.btnThemeToggle.Size = new System.Drawing.Size(160, 36);
+            this.btnThemeToggle.Size = new System.Drawing.Size(156, 36);
             this.btnThemeToggle.TabIndex = 3;
-            this.btnThemeToggle.Text = "Theme: Sang";
+            this.btnThemeToggle.Text = "Giao diện sáng";
             this.btnThemeToggle.UseVisualStyleBackColor = false;
             this.btnThemeToggle.Click += new System.EventHandler(this.BtnThemeToggle_Click);
             //
             // btnLogout
             //
-            this.btnLogout.BackColor = System.Drawing.Color.FromArgb(220, 38, 38);
+            this.btnLogout.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             this.btnLogout.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnLogout.FlatAppearance.BorderSize = 0;
             this.btnLogout.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnLogout.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
-            this.btnLogout.ForeColor = System.Drawing.Color.White;
-            this.btnLogout.Location = new System.Drawing.Point(970, 24);
+            this.btnLogout.Font = new System.Drawing.Font("Segoe UI Semibold", 10F, System.Drawing.FontStyle.Bold);
+            this.btnLogout.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
+            this.btnLogout.Location = new System.Drawing.Point(968, 26);
             this.btnLogout.Name = "btnLogout";
-            this.btnLogout.Size = new System.Drawing.Size(122, 40);
+            this.btnLogout.Size = new System.Drawing.Size(124, 36);
             this.btnLogout.TabIndex = 4;
             this.btnLogout.Text = "Đăng xuất";
             this.btnLogout.UseVisualStyleBackColor = false;
@@ -203,13 +204,13 @@ namespace OnlineChessGame
             // lblTagChess
             //
             this.lblTagChess.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblTagChess.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.lblTagChess.ForeColor = System.Drawing.Color.White;
+            this.lblTagChess.Font = new System.Drawing.Font("Segoe UI Semibold", 8.5F, System.Drawing.FontStyle.Bold);
+            this.lblTagChess.ForeColor = System.Drawing.Color.FromArgb(29, 78, 216);
             this.lblTagChess.Location = new System.Drawing.Point(0, 0);
             this.lblTagChess.Name = "lblTagChess";
-            this.lblTagChess.Size = new System.Drawing.Size(160, 24);
+            this.lblTagChess.Size = new System.Drawing.Size(180, 26);
             this.lblTagChess.TabIndex = 0;
-            this.lblTagChess.Text = "8 × 8  /  STOCKFISH";
+            this.lblTagChess.Text = "8 × 8  ·  STOCKFISH";
             this.lblTagChess.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // lblTitleChess
@@ -290,13 +291,13 @@ namespace OnlineChessGame
             // lblTagCaro
             //
             this.lblTagCaro.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblTagCaro.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.lblTagCaro.ForeColor = System.Drawing.Color.White;
+            this.lblTagCaro.Font = new System.Drawing.Font("Segoe UI Semibold", 8.5F, System.Drawing.FontStyle.Bold);
+            this.lblTagCaro.ForeColor = System.Drawing.Color.FromArgb(15, 118, 110);
             this.lblTagCaro.Location = new System.Drawing.Point(0, 0);
             this.lblTagCaro.Name = "lblTagCaro";
-            this.lblTagCaro.Size = new System.Drawing.Size(160, 24);
+            this.lblTagCaro.Size = new System.Drawing.Size(180, 26);
             this.lblTagCaro.TabIndex = 0;
-            this.lblTagCaro.Text = "15 × 15  /  CARO ENGINE";
+            this.lblTagCaro.Text = "15 × 15  ·  CARO ENGINE";
             this.lblTagCaro.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // lblTitleCaro

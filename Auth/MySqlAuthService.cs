@@ -3,7 +3,7 @@ using OnlineChessGame.Network;
 
 namespace OnlineChessGame.Auth;
 
-public sealed class MySqlAuthService(string connectionString, bool allowLegacyMigration = false) : IAuthService, IPlayerProfileReader, ILeaderboardReader
+public sealed class MySqlAuthService(string connectionString, bool allowLegacyMigration = false) : IAuthService, IPlayerProfileReader, ILeaderboardReader, IDisplayNameStore
 {
     public async Task<PlayerProfile?> ReadProfileAsync(int userId, CancellationToken ct)
     {
@@ -74,6 +74,74 @@ public sealed class MySqlAuthService(string connectionString, bool allowLegacyMi
             ));
         }
         return list;
+    }
+
+    public async Task<bool> HasDuplicateDisplayNameAsync(int userId, string displayName, CancellationToken ct = default)
+    {
+        string normalized = displayName.Trim();
+        if (normalized.Length == 0) return false;
+        await using var db = new MySqlConnection(connectionString);
+        await db.OpenAsync(ct);
+        await using var cmd = new MySqlCommand("""
+            SELECT 1
+            FROM Users
+            WHERE user_id < @id
+              AND LOWER(TRIM(COALESCE(NULLIF(display_name, ''), username))) = LOWER(@display)
+            LIMIT 1
+            """, db);
+        cmd.Parameters.AddWithValue("@id", userId);
+        cmd.Parameters.AddWithValue("@display", normalized);
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
+
+    public async Task<DisplayNameUpdateResult> TryUpdateDisplayNameAsync(int userId, string newDisplayName, CancellationToken ct = default)
+    {
+        string trimmed = newDisplayName.Trim();
+        if (!DisplayNameRules.IsValid(trimmed))
+            return DisplayNameUpdateResult.Unavailable;
+
+        try
+        {
+            await using var db = new MySqlConnection(connectionString);
+            await db.OpenAsync(ct);
+            await using var tx = await db.BeginTransactionAsync(ct);
+            await using (var check = new MySqlCommand("""
+                SELECT 1
+                FROM Users
+                WHERE user_id <> @id
+                  AND LOWER(TRIM(COALESCE(NULLIF(display_name, ''), username))) = LOWER(@display)
+                LIMIT 1
+                FOR UPDATE
+                """, db, tx))
+            {
+                check.Parameters.AddWithValue("@id", userId);
+                check.Parameters.AddWithValue("@display", trimmed);
+                if (await check.ExecuteScalarAsync(ct) is not null)
+                {
+                    await tx.RollbackAsync(ct);
+                    return DisplayNameUpdateResult.Taken;
+                }
+            }
+
+            await using (var update = new MySqlCommand(
+                "UPDATE Users SET display_name = @display WHERE user_id = @id", db, tx))
+            {
+                update.Parameters.AddWithValue("@display", trimmed);
+                update.Parameters.AddWithValue("@id", userId);
+                await update.ExecuteNonQueryAsync(ct);
+            }
+
+            await tx.CommitAsync(ct);
+            return DisplayNameUpdateResult.Updated;
+        }
+        catch (MySqlException ex) when (!ct.IsCancellationRequested && ex.Number == 1142)
+        {
+            return DisplayNameUpdateResult.PermissionDenied;
+        }
+        catch (MySqlException) when (!ct.IsCancellationRequested)
+        {
+            return DisplayNameUpdateResult.Unavailable;
+        }
     }
 
     private static readonly string DummyHash = PasswordHasher.Hash("dummy-not-an-account-password");

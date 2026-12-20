@@ -3,7 +3,7 @@ using OnlineChessGame.Network;
 namespace OnlineChessGame.ServerManager;
 
 /// <summary>Bounded, sanitized operational events; never retain requests or player profiles.</summary>
-public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfileReader, ILeaderboardReader, IOperationalLog
+public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfileReader, ILeaderboardReader, IDisplayNameStore, IOperationalLog
 {
     private readonly object gate = new();
     private readonly Queue<string> events = new();
@@ -38,6 +38,14 @@ public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfi
         inner is ILeaderboardReader reader ? reader.GetTopEloAsync(gameMode, limit, ct)
             : throw new InvalidOperationException("Leaderboard reader is not configured.");
 
+    public Task<bool> HasDuplicateDisplayNameAsync(int userId, string displayName, CancellationToken ct = default) =>
+        inner is IDisplayNameStore store ? store.HasDuplicateDisplayNameAsync(userId, displayName, ct)
+            : Task.FromResult(false);
+
+    public Task<DisplayNameUpdateResult> TryUpdateDisplayNameAsync(int userId, string newDisplayName, CancellationToken ct = default) =>
+        inner is IDisplayNameStore store ? store.TryUpdateDisplayNameAsync(userId, newDisplayName, ct)
+            : Task.FromResult(DisplayNameUpdateResult.Updated);
+
     public async Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct)
     {
         string action = request.Action switch { "signin" => "Đăng nhập", "signup" => "Đăng ký", _ => "Yêu cầu không hợp lệ" };
@@ -51,6 +59,10 @@ public sealed class AuthMonitor(IAuthService inner) : IAuthService, IPlayerProfi
                 "ok" => "thành công",
                 "invalid_credentials" => "thông tin xác thực không đúng",
                 "username_taken" => "tên tài khoản đã được sử dụng",
+                "display_name_duplicate" => "tên hiển thị bị trùng, yêu cầu đổi tên",
+                "display_name_taken" => "tên hiển thị mới đã được sử dụng",
+                "invalid_display_name" => "tên hiển thị mới không hợp lệ",
+                "display_name_update_denied" => "thiếu quyền cập nhật tên hiển thị trong MySQL",
                 "reset_required" => "cần đặt lại mật khẩu",
                 "service_unavailable" => "dịch vụ dữ liệu không sẵn sàng",
                 "service_busy" => "server đang bận",

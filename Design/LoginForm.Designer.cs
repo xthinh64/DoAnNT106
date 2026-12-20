@@ -71,14 +71,15 @@ namespace OnlineChessGame
             //
             // lblSub
             //
-            this.lblSub.Font = new System.Drawing.Font("Segoe UI", 11.5F);
-            this.lblSub.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
+            this.lblSub.Font = new System.Drawing.Font("Segoe UI", 11F);
+            this.lblSub.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             this.lblSub.Location = new System.Drawing.Point(40, 72);
             this.lblSub.Name = "lblSub";
             this.lblSub.Size = new System.Drawing.Size(480, 24);
             this.lblSub.TabIndex = 1;
             this.lblSub.Text = "Chào mừng bạn đến với Cờ vua & Caro Online.";
             this.lblSub.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblSub.UseMnemonic = false;
             //
             // lblUser
             //
@@ -133,9 +134,9 @@ namespace OnlineChessGame
             //
             this.pnlConnection.Controls.Add(this.txtServer);
             this.pnlConnection.Controls.Add(this.lblServer);
-            this.pnlConnection.Location = new System.Drawing.Point(40, 492);
+            this.pnlConnection.Location = new System.Drawing.Point(36, 492);
             this.pnlConnection.Name = "pnlConnection";
-            this.pnlConnection.Size = new System.Drawing.Size(480, 80);
+            this.pnlConnection.Size = new System.Drawing.Size(488, 80);
             this.pnlConnection.TabIndex = 6;
             this.pnlConnection.Visible = false;
             //
@@ -144,7 +145,7 @@ namespace OnlineChessGame
             this.lblServer.AutoSize = true;
             this.lblServer.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.lblServer.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
-            this.lblServer.Location = new System.Drawing.Point(0, 0);
+            this.lblServer.Location = new System.Drawing.Point(4, 2);
             this.lblServer.Name = "lblServer";
             this.lblServer.Size = new System.Drawing.Size(193, 20);
             this.lblServer.TabIndex = 6;
@@ -153,8 +154,8 @@ namespace OnlineChessGame
             // txtServer
             //
             this.txtServer.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.txtServer.Font = new System.Drawing.Font("Segoe UI", 13F);
-            this.txtServer.Location = new System.Drawing.Point(0, 28);
+            this.txtServer.Font = new System.Drawing.Font("Segoe UI", 12F);
+            this.txtServer.Location = new System.Drawing.Point(4, 30);
             this.txtServer.Name = "txtServer";
             this.txtServer.AccessibleName = "Máy chủ xác thực";
             this.txtServer.AutoSize = false;
@@ -249,8 +250,8 @@ namespace OnlineChessGame
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.BackColor = System.Drawing.Color.FromArgb(243, 245, 249);
-            this.ClientSize = new System.Drawing.Size(624, 580);
+            this.BackColor = System.Drawing.Color.FromArgb(243, 246, 251);
+            this.ClientSize = new System.Drawing.Size(624, 640);
             this.AcceptButton = this.btnLogin;
             this.AutoScroll = true;
             this.Controls.Add(this.card);

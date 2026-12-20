@@ -73,6 +73,7 @@ namespace OnlineChessGame
         {
             InitializeComponent();
             EnableDoubleBuffering(boardPanel);
+            WireVisualPolish();
             SetupInitialBoard();
             ApplyCurrentTheme();
             Disposed += (_, _) =>
@@ -117,6 +118,7 @@ namespace OnlineChessGame
             UpdatePlayerHeaders();
             ApplyCardRegions();
             UpdateOnlineActionControls();
+            UpdateActionButtonStyles();
             if (isSpectating)
                 AddChatMessage("Hệ thống", $"Đang xem trực tiếp ván Cờ vua: {p1Name} (Trắng) vs {p2Name} (Đen).");
             else if (!isSolo && GameClient.Instance.IsResumedMatch)
@@ -154,15 +156,28 @@ namespace OnlineChessGame
             string init2 = string.IsNullOrEmpty(p2Name) ? "C" : p2Name[..1].ToUpper();
 
             lblAvatarPlayer.Text = init1;
-            lblNamePlayer.Text = $"{p1Name} [{(isFirstPlayer ? "Quan Trang" : "Quan Den")}]";
+            lblNamePlayer.Text = $"{p1Name} · {(isFirstPlayer ? "Quân Trắng" : "Quân Đen")}";
             lblEloPlayer.Text = $"Elo: {p1Elo}";
 
             lblAvatarOpp.Text = init2;
-            lblNameOpp.Text = $"{p2Name} [{(isFirstPlayer ? "Quan Den" : "Quan Trang")}]";
+            lblNameOpp.Text = $"{p2Name} · {(isFirstPlayer ? "Quân Đen" : "Quân Trắng")}";
             lblEloOpp.Text = $"Elo: {p2Elo}";
 
             UpdateCapturedDisplays();
             UpdateTurnBanner();
+        }
+
+        private void WireVisualPolish()
+        {
+            cardOpp.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardOpp.Size, 10);
+            cardPlayer.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardPlayer.Size, 10);
+            pnlTimerOpp.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, pnlTimerOpp.Size, 6);
+            pnlTimerPlayer.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, pnlTimerPlayer.Size, 6);
+            lblTimerOpp.Font = ThemeColors.FontTimer;
+            lblTimerPlayer.Font = ThemeColors.FontTimer;
+            btnSend.EnabledChanged += (_, _) => UpdateActionButtonStyles();
+            btnSurr.EnabledChanged += (_, _) => UpdateActionButtonStyles();
+            btnDraw.EnabledChanged += (_, _) => UpdateActionButtonStyles();
         }
 
         private void ApplyCardRegions()
@@ -186,6 +201,27 @@ namespace OnlineChessGame
             UIHelper.ApplyRoundedRegion(btnSend, 6);
         }
 
+        private void UpdateActionButtonStyles()
+        {
+            if (btnDraw.Enabled)
+                UIHelper.StyleButton(btnDraw, ThemeColors.WarningLight, ThemeColors.WarningText, ThemeColors.Warning);
+            else
+                UIHelper.StyleButton(btnDraw, ThemeColors.SurfaceAlt, ThemeColors.TextSecondary, ThemeColors.Border);
+
+            if (btnSurr.Enabled)
+                UIHelper.StyleButton(btnSurr, ThemeColors.DangerLight, ThemeColors.DangerText, ThemeColors.Danger);
+            else
+                UIHelper.StyleButton(btnSurr, ThemeColors.SurfaceAlt, ThemeColors.TextSecondary, ThemeColors.Border);
+
+            UIHelper.StyleButton(btnReconnect, ThemeColors.WarningLight, ThemeColors.WarningText, ThemeColors.Warning);
+            UIHelper.StyleButton(btnLeave, ThemeColors.SurfaceAlt, ThemeColors.TextPrimary, ThemeColors.Border);
+
+            if (btnSend.Enabled)
+                UIHelper.StyleButton(btnSend, ThemeColors.Primary, ThemeColors.TextOnPrimary);
+            else
+                UIHelper.StyleButton(btnSend, ThemeColors.SurfaceAlt, ThemeColors.TextSecondary, ThemeColors.Border);
+        }
+
         private void ApplyCurrentTheme()
         {
             BackColor = ThemeColors.Background;
@@ -195,6 +231,8 @@ namespace OnlineChessGame
             lblNameOpp.ForeColor = ThemeColors.TextPrimary;
             lblEloOpp.ForeColor = ThemeColors.TextSecondary;
             lblCapturedOpp.ForeColor = ThemeColors.TextSecondary;
+            lblAvatarOpp.BackColor = ThemeColors.SurfaceAlt;
+            lblAvatarOpp.ForeColor = ThemeColors.TextSecondary;
             pnlTimerOpp.BackColor = ThemeColors.SurfaceAlt;
             lblTimerOpp.ForeColor = ThemeColors.TextPrimary;
 
@@ -205,8 +243,8 @@ namespace OnlineChessGame
             pnlTimerPlayer.BackColor = ThemeColors.SurfaceAlt;
             lblTimerPlayer.ForeColor = ThemeColors.TextPrimary;
 
-            lblAvatarPlayer.BackColor = ThemeColors.Primary;
-            lblAvatarPlayer.ForeColor = ThemeColors.TextOnPrimary;
+            lblAvatarPlayer.BackColor = ThemeColors.PrimaryLight;
+            lblAvatarPlayer.ForeColor = ThemeColors.TextOnPrimaryLight;
 
             lblChatTitle.ForeColor = ThemeColors.TextPrimary;
             rtbChat.BackColor = ThemeColors.SurfaceAlt;
@@ -215,18 +253,13 @@ namespace OnlineChessGame
             txtChat.BackColor = ThemeColors.InputBg;
             txtChat.ForeColor = ThemeColors.InputFg;
 
-            btnLeave.BackColor = ThemeColors.Primary;
-            btnLeave.ForeColor = ThemeColors.TextOnPrimary;
-            btnReconnect.BackColor = ThemeColors.Warning;
-            btnReconnect.ForeColor = Color.White;
-            btnSend.BackColor = ThemeColors.Primary;
-            btnSend.ForeColor = ThemeColors.TextOnPrimary;
+            UpdateActionButtonStyles();
 
-            btnThemeToggle.Text = ThemeColors.CurrentTheme == AppTheme.Light ? "Theme: Sang" : "Theme: Den & Xanh";
-            btnThemeToggle.BackColor = ThemeColors.CurrentTheme == AppTheme.Light ? Color.FromArgb(224, 238, 255) : Color.FromArgb(6, 78, 59);
-            btnThemeToggle.ForeColor = ThemeColors.CurrentTheme == AppTheme.Light ? Color.FromArgb(37, 99, 235) : Color.FromArgb(52, 211, 153);
+            btnThemeToggle.Text = ThemeColors.CurrentTheme == AppTheme.Light ? "Giao diện sáng" : "Giao diện tối";
+            UIHelper.StyleButton(btnThemeToggle, ThemeColors.PrimaryLight, ThemeColors.TextOnPrimaryLight);
 
             UpdateTurnBanner();
+            Invalidate(true);
             boardPanel.Invalidate();
         }
 
@@ -609,7 +642,7 @@ namespace OnlineChessGame
             if (executable is null)
             {
                 useLocalEngine = true;
-                AddChatMessage("He thong", $"Máy chơi cục bộ ở mức {difficulty.DisplayName}.");
+                AddChatMessage("Hệ thống", $"Máy chơi cục bộ ở mức {difficulty.DisplayName}.");
                 return true;
             }
 
@@ -617,7 +650,7 @@ namespace OnlineChessGame
             {
                 stockfish = new StockfishClient(executable, difficulty);
                 await stockfish.InitializeAsync(lifetimeCancellation.Token);
-                AddChatMessage("He thong", $"Stockfish đã sẵn sàng ở mức {difficulty.DisplayName}.");
+                AddChatMessage("Hệ thống", $"Stockfish đã sẵn sàng ở mức {difficulty.DisplayName}.");
                 return true;
             }
             catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested)
@@ -641,7 +674,7 @@ namespace OnlineChessGame
             if (engineWarningShown)
                 return;
             engineWarningShown = true;
-            AddChatMessage("He thong", message);
+            AddChatMessage("Hệ thống", message);
             MessageBox.Show(message, "Lỗi Stockfish", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
@@ -676,16 +709,16 @@ namespace OnlineChessGame
             if (isWhiteTurn)
             {
                 lblTurn.Text = chessState.InCheck ? $"LƯỢT CỦA TRẮNG ({whiteActor}) — ĐANG BỊ CHIẾU" : $"LƯỢT CỦA TRẮNG ({whiteActor})";
-                lblTurn.BackColor = ThemeColors.PrimaryLight;
-                lblTurn.ForeColor = ThemeColors.Primary;
+                lblTurn.BackColor = chessState.InCheck ? ThemeColors.DangerLight : ThemeColors.PrimaryLight;
+                lblTurn.ForeColor = chessState.InCheck ? ThemeColors.DangerText : ThemeColors.TextOnPrimaryLight;
             }
             else
             {
                 lblTurn.Text = chessState.InCheck
                     ? $"LƯỢT CỦA ĐEN ({blackActor}) — ĐANG BỊ CHIẾU"
                     : $"LƯỢT CỦA ĐEN ({blackActor})";
-                lblTurn.BackColor = ThemeColors.SurfaceAlt;
-                lblTurn.ForeColor = ThemeColors.TextSecondary;
+                lblTurn.BackColor = chessState.InCheck ? ThemeColors.DangerLight : ThemeColors.SurfaceAlt;
+                lblTurn.ForeColor = chessState.InCheck ? ThemeColors.DangerText : ThemeColors.TextSecondary;
             }
         }
 
@@ -694,8 +727,8 @@ namespace OnlineChessGame
             string p1Text = string.Join(" ", p1Captured.Select(GetPieceSymbol));
             string p2Text = string.Join(" ", p2Captured.Select(GetPieceSymbol));
             if (!isFirstPlayer) (p1Text, p2Text) = (p2Text, p1Text);
-            lblCapturedPlayer.Text = "Bat: " + (string.IsNullOrEmpty(p1Text) ? "(chua co)" : p1Text);
-            lblCapturedOpp.Text = "Bat: " + (string.IsNullOrEmpty(p2Text) ? "(chua co)" : p2Text);
+            lblCapturedPlayer.Text = "Quân bắt: " + (string.IsNullOrEmpty(p1Text) ? "chưa có" : p1Text);
+            lblCapturedOpp.Text = "Quân bắt: " + (string.IsNullOrEmpty(p2Text) ? "chưa có" : p2Text);
         }
 
         private void EndGame(string message)
@@ -707,12 +740,12 @@ namespace OnlineChessGame
             UpdateOnlineActionControls();
 
             lblTurn.Text = message;
-            lblTurn.BackColor = ThemeColors.Success;
-            lblTurn.ForeColor = Color.White;
+            lblTurn.BackColor = ThemeColors.SuccessLight;
+            lblTurn.ForeColor = ThemeColors.SuccessText;
 
             AddChatMessage("Hệ thống", message);
             if (!isSpectating)
-                MessageBox.Show(message, "Ket thuc van co Vua", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(message, "Kết thúc ván Cờ vua", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         private void SendChat()
         {

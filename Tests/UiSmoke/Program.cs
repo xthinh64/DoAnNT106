@@ -149,6 +149,9 @@ internal static class Program
         {
             var f = Dashboard();
             Capture(f,"dashboard");
+            C<Button>(f,"btnThemeToggle").PerformClick();
+            Capture(f,"dashboard-dark");
+            C<Button>(f,"btnThemeToggle").PerformClick();
             string text = string.Join(" ", Children(f).Where(c=>c.Visible).Select(c=>c.Text));
             foreach (var fake in new[]{"GrandMaster_VN","Caro_King99","Tactician_07","PeaceMaker","Beginner_Pro"})
                 Check(!text.Contains(fake), $"Fabricated history: {fake}");
@@ -270,6 +273,44 @@ internal static class Program
             Check(Field<bool>(f,"isPlayerTurn"),"Replay did not restore player's turn");
             Click(f,7,7);
             Check(Field<int[,]>(f,"board")[7,7]==1,"Replayed game rejected opening click");
+        });
+        await Test("duplicate display name dialog validates locally, preserves input on taken, and completes on unique", async () =>
+        {
+            var dialogType = typeof(LoginForm).Assembly.GetType("OnlineChessGame.DisplayNameChangeDialog", true)!;
+            int attempts = 0;
+            Func<string, CancellationToken, Task<AuthResponse>> submit = (name, _) =>
+            {
+                attempts++;
+                if (string.Equals(name, "TakenName", StringComparison.OrdinalIgnoreCase))
+                    return Task.FromResult(new AuthResponse(false, "display_name_taken", "Taken", new PlayerProfile(2, "bob", "Minh", 600, 600)));
+                return Task.FromResult(new AuthResponse(true, "ok", "Signed in.", new PlayerProfile(2, "bob", name, 600, 600), SessionToken: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+            };
+            using var dialog = (Form)Activator.CreateInstance(dialogType, ["Minh", submit])!;
+            dialog.Show();
+            await Task.Delay(30);
+            var input = C<TextBox>(dialog, "_txtNewDisplay");
+            var status = C<Label>(dialog, "_lblStatus");
+            var btn = C<Button>(dialog, "_btnSubmit");
+
+            // Same name rejected locally without server roundtrip
+            input.Text = "minh";
+            btn.PerformClick();
+            await Task.Delay(30);
+            Check(attempts == 0 && status.Text.Contains("khác"), $"Same name was not blocked locally: {status.Text}");
+            Capture(dialog, "display-name-dialog");
+
+            // Taken name from server preserves entered value
+            input.Text = "TakenName";
+            btn.PerformClick();
+            await Task.Delay(50);
+            Check(attempts == 1 && input.Text == "TakenName" && status.Text.Contains("được sử dụng"), $"Taken name feedback wrong: {status.Text}");
+
+            // Unique name closes dialog cleanly with CompletedResponse
+            input.Text = "Minh Pro";
+            btn.PerformClick();
+            await Task.Delay(60);
+            var completed = (AuthResponse?)dialogType.GetProperty("CompletedResponse")!.GetValue(dialog);
+            Check(completed is { Success: true, Player.DisplayName: "Minh Pro" }, "Dialog did not capture renamed player profile");
         });
         SetAuth("Player",null);
         SetAuth("SessionToken",null);

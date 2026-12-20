@@ -150,4 +150,36 @@ public class MySqlIntegrationTests
         Assert.Equal(1532, login.Player.ChessElo);
         Assert.Equal(1456, login.Player.CaroElo);
     }
+
+    [DatabaseFact]
+    public async Task DuplicateDisplayNameFilterRequiresRenameAndPersistsToMySql()
+    {
+        await using var db = new Database(); await db.Initialize();
+        var mysql = new MySqlAuthService(db.ConnectionString);
+        var filtered = new DisplayNameFilterService(new AuthAdmissionService(mysql));
+
+        Assert.True((await filtered.HandleAsync(new AuthRequest("signup", "alice", "password!", "Minh"))).Success);
+        Assert.True((await filtered.HandleAsync(new AuthRequest("signup", "bob", "password!", "minh"))).Success);
+
+        var aliceLogin = await filtered.HandleAsync(new AuthRequest("signin", "alice", "password!"));
+        Assert.True(aliceLogin.Success);
+        Assert.Equal("Minh", aliceLogin.Player!.DisplayName);
+
+        var bobBlocked = await filtered.HandleAsync(new AuthRequest("signin", "bob", "password!"));
+        Assert.False(bobBlocked.Success);
+        Assert.Equal("display_name_duplicate", bobBlocked.Code);
+
+        var bobStillTaken = await filtered.HandleAsync(new AuthRequest("signin", "bob", "password!", "  MINH "));
+        Assert.False(bobStillTaken.Success);
+        Assert.Equal("display_name_taken", bobStillTaken.Code);
+
+        var bobRenamed = await filtered.HandleAsync(new AuthRequest("signin", "bob", "password!", "Minh Pro"));
+        Assert.True(bobRenamed.Success);
+        Assert.Equal("Minh Pro", bobRenamed.Player!.DisplayName);
+        Assert.Equal("Minh Pro", (string)(await db.Sql("SELECT display_name FROM Users WHERE username='bob'"))!);
+
+        var bobRelogin = await filtered.HandleAsync(new AuthRequest("signin", "bob", "password!"));
+        Assert.True(bobRelogin.Success);
+        Assert.Equal("Minh Pro", bobRelogin.Player!.DisplayName);
+    }
 }

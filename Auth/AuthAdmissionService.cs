@@ -3,7 +3,7 @@ using OnlineChessGame.Network;
 namespace OnlineChessGame.Auth;
 
 /// <summary>Global, zero-queue admission before any inner authentication work.</summary>
-public sealed class AuthAdmissionService : IAuthService, IPlayerProfileReader, ILeaderboardReader
+public sealed class AuthAdmissionService : IAuthService, IPlayerProfileReader, ILeaderboardReader, IDisplayNameStore
 {
     private readonly IAuthService _inner;
     private readonly object _gate = new();
@@ -38,6 +38,14 @@ public sealed class AuthAdmissionService : IAuthService, IPlayerProfileReader, I
     public Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(string gameMode, int limit = 5, CancellationToken ct = default) =>
         _inner is ILeaderboardReader reader ? reader.GetTopEloAsync(gameMode, limit, ct)
             : throw new InvalidOperationException("Leaderboard reader is not configured.");
+
+    public Task<bool> HasDuplicateDisplayNameAsync(int userId, string displayName, CancellationToken ct = default) =>
+        _inner is IDisplayNameStore store ? store.HasDuplicateDisplayNameAsync(userId, displayName, ct)
+            : Task.FromResult(false);
+
+    public Task<DisplayNameUpdateResult> TryUpdateDisplayNameAsync(int userId, string newDisplayName, CancellationToken ct = default) =>
+        _inner is IDisplayNameStore store ? store.TryUpdateDisplayNameAsync(userId, newDisplayName, ct)
+            : Task.FromResult(DisplayNameUpdateResult.Updated);
 
     public async Task<AuthResponse> HandleAsync(AuthRequest request, CancellationToken ct = default)
     {

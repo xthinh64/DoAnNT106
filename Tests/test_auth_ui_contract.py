@@ -111,5 +111,18 @@ class AuthUiContract(unittest.TestCase):
         chess = (ROOT / 'Design/ChessBoardForm.cs').read_text(encoding='utf-8-sig')
         self.assertNotIn('SaveGameResultToDatabase', chess)
 
+    def test_duplicate_display_name_filter_and_login_rename_flow(self):
+        login = (ROOT / 'Design/LoginForm.cs').read_text(encoding='utf-8-sig')
+        login_designer = (ROOT / 'Design/LoginForm.Designer.cs').read_text(encoding='utf-8-sig')
+        dialog = (ROOT / 'Design/DisplayNameChangeDialog.cs').read_text(encoding='utf-8-sig')
+        server_program = (ROOT / 'Server/Program.cs').read_text(encoding='utf-8-sig')
+        manager = (ROOT / 'ServerManager/ServerManagerForm.cs').read_text(encoding='utf-8-sig')
+        self.assertIn('display_name_duplicate', login)
+        self.assertIn('DisplayNameChangeDialog', login)
+        self.assertIn('UseMnemonic = false', login_designer)
+        self.assertIn('display_name_taken', dialog)
+        self.assertIn('new DisplayNameFilterService(', server_program)
+        self.assertIn('new DisplayNameFilterService(', manager)
+
 if __name__ == '__main__':
     unittest.main()
