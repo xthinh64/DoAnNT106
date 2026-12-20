@@ -1,6 +1,6 @@
 # MySQL authentication
 
-`new MySqlAuthService(connectionString, allowLegacyMigration: false)` implements `OnlineChessGame.Network.IAuthService`, `IPlayerProfileReader`, and `ILeaderboardReader`. Supported auth actions are exact lowercase `signin` and `signup`. `GetTopEloAsync(gameMode, limit, ct)` whitelists `CHESS`, `CARO`, and `ALL` (rejecting invalid modes with `ArgumentException` before opening a DB connection) and clamps `limit` to `1..50`. Connection strings belong in server environment configuration, never source control. The service does not log credentials or database exceptions.
+`new MySqlAuthService(connectionString, allowLegacyMigration: false)` implements `OnlineChessGame.Network.IAuthService`, `IPlayerProfileReader`, `ILeaderboardReader`, and `IDisplayNameStore`. `DisplayNameFilterService` wraps `AuthAdmissionService(MySqlAuthService)` to check duplicate display names on `signin` and handle atomic display-name updates before a session is issued. Supported auth actions are exact lowercase `signin` and `signup`. `GetTopEloAsync(gameMode, limit, ct)` whitelists `CHESS`, `CARO`, and `ALL` (rejecting invalid modes with `ArgumentException` before opening a DB connection) and clamps `limit` to `1..50`. Connection strings belong in server environment configuration, never source control. The service does not log credentials or database exceptions.
 
 - Usernames are trimmed, 1–50 UTF-16 code units (raw input capped at 256); display names are trimmed, at most 100; omitted/blank display names use the username.
 - Passwords are **never trimmed**: signup accepts 8–128 code units, signin 1–128 to accommodate older accounts.
@@ -10,8 +10,9 @@
 - Wrong passwords and missing users both return `invalid_credentials`. Correct plaintext legacy passwords return `reset_required`, never success, by default. Password reset itself is outside this component.
 - Explicit one-time migration is available via the second constructor argument. A host may map an explicitly configured `AUTH_ALLOW_LEGACY_MIGRATION=true` environment variable to that argument; this library does **not** read that variable implicitly. Migration verifies the exact plaintext, then replaces it with a hash using a conditional update. Disable the flag after a controlled migration window. Malformed/unsupported `pbkdf2-` values never fall back to plaintext.
 - Rate limiting belongs at the parent network boundary (especially IP/global concurrency limits); this service does not implement an account lockout that attackers could use for denial of service.
+- Duplicate display-name filter on `signin` (`DisplayNameFilterService`): runs only after password verification succeeds. Compares effective display names case-insensitively and trimmed (`LOWER(TRIM(COALESCE(NULLIF(display_name,''), username)))`). If an earlier account (`user_id < current`) or another active user holds the same display name, `signin` fails closed with `display_name_duplicate` (no `SessionToken` issued) and returns the current `PlayerProfile` so the client prompts for a new unique display name. Re-submitting `signin` with a non-null `DisplayName` re-authenticates, validates `1..100` non-control characters, checks global uniqueness (`user_id <> current`), updates `Users.display_name` transactionally (requires `UPDATE(display_name)` on `Users`), and completes sign-in.
 
-Response codes: `ok`, `invalid_request`, `invalid_credentials`, `reset_required`, `username_taken`, `service_unavailable`.
+Response codes: `ok`, `invalid_request`, `invalid_credentials`, `reset_required`, `username_taken`, `display_name_duplicate`, `display_name_taken`, `invalid_display_name`, `display_name_update_denied`, `service_busy`, `service_unavailable`.
 
 ## Tests
 

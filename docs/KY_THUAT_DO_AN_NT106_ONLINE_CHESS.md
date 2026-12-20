@@ -110,9 +110,10 @@ Trong mạng Wi-Fi/NAT thực tế, khi mất mạng đột ngột (rút cáp, t
 - **Không trim mật khẩu & Không lưu mật khẩu phía Client:** Mật khẩu giữ nguyên mọi khoảng trắng (độ dài đăng ký 8–128 ký tự), không bao giờ ghi ra file/registry trên máy người chơi, và xóa ngay khỏi ô nhập sau khi đăng nhập.
 - **Di trú mật khẩu cũ có kiểm soát:** Tài khoản plaintext cũ mặc định bị từ chối với mã `reset_required`; chỉ cho phép tự nâng cấp sang PBKDF2 khi quản trị viên chủ động bật cờ `AUTH_ALLOW_LEGACY_MIGRATION=true`.
 
-### 3.2. Kiểm soát tải lớp Auth (`Auth/AuthAdmissionService.cs`)
-- Áp đặt đồng thời **Concurrency Cap** (`SemaphoreSlim`) và **Token Bucket Rate Limiter** ngay trước `MySqlAuthService` nhằm ngăn bão request làm cạn pool kết nối MySQL.
+### 3.2. Kiểm soát tải lớp Auth & Lọc trùng tên hiển thị (`Auth/AuthAdmissionService.cs`, `Auth/DisplayNameFilterService.cs`)
+- `AuthAdmissionService` áp đặt đồng thời **Concurrency Cap** (`maxConcurrency = 4`) và **Token Bucket Rate Limiter** ngay trước `MySqlAuthService` nhằm ngăn bão request làm cạn pool kết nối MySQL.
 - **Thiết kế tránh tự tạo lỗ hổng DoS:** Không khóa cứng tài khoản theo số lần sai (kẻ xấu có thể gửi sai mật khẩu để khóa tài khoản người khác) và không chặn cứng theo IP (tránh chặn nhầm nhiều sinh viên dùng chung Wi-Fi/NAT).
+- **`DisplayNameFilterService`** bọc ngoài `AuthAdmissionService`: chỉ chạy sau khi xác thực mật khẩu thành công trên `signin`. Nếu tên hiển thị hiệu lực (`LOWER(TRIM(COALESCE(NULLIF(display_name,''), username)))`) trùng với tài khoản đăng ký trước (`user_id < @id`) hoặc người dùng khác đang hoạt động, server từ chối cấp `SessionToken` với mã `display_name_duplicate` và yêu cầu Client mở `DisplayNameChangeDialog` đổi sang tên mới duy nhất (`user_id <> @id`) trước khi lưu xuống MySQL và cấp phiên.
 
 ### 3.3. Mô hình Token 2 lớp (`Network/GameSessions.cs`)
 1. `signin` thành công → Gateway sinh `SessionToken` ngẫu nhiên (lưu trong RAM của Gateway, gắn `PlayerProfile`).
@@ -120,8 +121,8 @@ Trong mạng Wi-Fi/NAT thực tế, khi mất mạng đột ngột (rút cáp, t
 3. Khi kết nối game gửi ticket, `sessions.Consume(ticket)` vừa xác thực vừa xóa ngay ticket (chống replay attack) và nạp lại `PlayerProfile` mới nhất từ MySQL.
 
 ### 3.4. Quyền DB tối thiểu & Kiểm tra sẵn sàng khi khởi động (`Server/DatabaseReadiness.cs`)
-- Tài khoản DB ứng dụng chỉ được cấp quyền ở mức bảng:
-  - `Users`: `SELECT, INSERT`
+- Tài khoản DB ứng dụng chỉ được cấp quyền ở mức bảng/cột tối thiểu:
+  - `Users`: `SELECT, INSERT, UPDATE(display_name)`
   - `UserGameStats`, `OnlineMatches`: `SELECT, INSERT, UPDATE`
   - **Không** có `DELETE`, `DROP`, `ALTER`, `GRANT OPTION` hay quyền admin.
 - Trước khi mở cổng TCP, cả `Server` console lẫn `ServerManager` đều chạy `DatabaseReadiness.CheckAsync`: kiểm tra engine `InnoDB`, khóa duy nhất `(user_id, game_type)`, đầy đủ cột counters, và dùng `SELECT ... LIMIT 0` kết hợp **`EXPLAIN INSERT / EXPLAIN UPDATE`** để xác minh quyền ghi thực tế **mà không tạo bất kỳ bản ghi rác nào trong DB**.

@@ -21,7 +21,7 @@ Chỉ chuyển sang bước 2 sau khi đã áp dụng migration Elo và nâng qu
 ```sql
 CREATE USER 'chess_auth'@'127.0.0.1' IDENTIFIED BY 'THAY_BANG_MAT_KHAU_DB';
 
-GRANT SELECT, INSERT ON onlinechessdb.Users
+GRANT SELECT, INSERT, UPDATE(display_name) ON onlinechessdb.Users
 TO 'chess_auth'@'127.0.0.1';
 
 GRANT SELECT, INSERT, UPDATE ON onlinechessdb.UserGameStats

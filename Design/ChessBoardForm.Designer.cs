@@ -86,14 +86,15 @@ namespace OnlineChessGame
             // 
             // lblNameOpp
             // 
-            this.lblNameOpp.AutoSize = true;
-            this.lblNameOpp.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.lblNameOpp.AutoSize = false;
+            this.lblNameOpp.AutoEllipsis = true;
+            this.lblNameOpp.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.lblNameOpp.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
-            this.lblNameOpp.Location = new System.Drawing.Point(70, 14);
+            this.lblNameOpp.Location = new System.Drawing.Point(70, 12);
             this.lblNameOpp.Name = "lblNameOpp";
-            this.lblNameOpp.Size = new System.Drawing.Size(235, 25);
+            this.lblNameOpp.Size = new System.Drawing.Size(226, 22);
             this.lblNameOpp.TabIndex = 1;
-            this.lblNameOpp.Text = "Computer Chess [Quan Den]";
+            this.lblNameOpp.Text = "Computer Chess · Quân Đen";
             // 
             // lblEloOpp
             // 
@@ -177,14 +178,15 @@ namespace OnlineChessGame
             // 
             // lblNamePlayer
             // 
-            this.lblNamePlayer.AutoSize = true;
-            this.lblNamePlayer.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.lblNamePlayer.AutoSize = false;
+            this.lblNamePlayer.AutoEllipsis = true;
+            this.lblNamePlayer.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.lblNamePlayer.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
-            this.lblNamePlayer.Location = new System.Drawing.Point(70, 14);
+            this.lblNamePlayer.Location = new System.Drawing.Point(70, 12);
             this.lblNamePlayer.Name = "lblNamePlayer";
-            this.lblNamePlayer.Size = new System.Drawing.Size(227, 25);
+            this.lblNamePlayer.Size = new System.Drawing.Size(226, 22);
             this.lblNamePlayer.TabIndex = 1;
-            this.lblNamePlayer.Text = "Kỳ thủ VN [Quan Trang]";
+            this.lblNamePlayer.Text = "Kỳ thủ VN · Quân Trắng";
             // 
             // lblEloPlayer
             // 
@@ -241,7 +243,7 @@ namespace OnlineChessGame
             this.btnDraw.Name = "btnDraw";
             this.btnDraw.Size = new System.Drawing.Size(128, 36);
             this.btnDraw.TabIndex = 4;
-            this.btnDraw.Text = "Cau hoa";
+            this.btnDraw.Text = "Cầu hòa";
             this.btnDraw.UseVisualStyleBackColor = false;
             this.btnDraw.Click += new System.EventHandler(this.BtnDraw_Click);
             // 

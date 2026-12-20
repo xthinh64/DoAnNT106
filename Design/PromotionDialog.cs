@@ -11,7 +11,7 @@ internal sealed class PromotionDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(360, 150);
+        ClientSize = new Size(372, 156);
         BackColor = ThemeColors.Background;
 
         Controls.Add(new Label
@@ -20,7 +20,8 @@ internal sealed class PromotionDialog : Form
             Font = ThemeColors.FontHeading,
             ForeColor = ThemeColors.TextPrimary,
             AutoSize = true,
-            Location = new Point(26, 18)
+            Location = new Point(24, 20),
+            UseMnemonic = false
         });
 
         (char Code, string Text)[] options =
@@ -39,14 +40,12 @@ internal sealed class PromotionDialog : Form
                 Text = option.Text,
                 Tag = option.Code,
                 Font = ThemeColors.FontPromotionPiece,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = ThemeColors.Surface,
-                ForeColor = ThemeColors.TextPrimary,
-                Size = new Size(76, 48),
-                Location = new Point(18 + i * 85, 72),
+                Size = new Size(78, 52),
+                Location = new Point(20 + i * 84, 72),
                 Cursor = Cursors.Hand
             };
-            button.FlatAppearance.BorderColor = ThemeColors.Border;
+            UIHelper.StyleButton(button, ThemeColors.Surface, ThemeColors.TextPrimary, ThemeColors.Border);
+            UIHelper.ApplyRoundedRegion(button, 10);
             button.Click += (_, _) =>
             {
                 SelectedPiece = (char)button.Tag;

@@ -84,4 +84,21 @@ public sealed class AuthMonitorTests
         var withoutLeaderboard = new AuthMonitor(new Service((_, _) => Task.FromResult(new AuthResponse(true, "ok", ""))));
         await Assert.ThrowsAsync<InvalidOperationException>(() => withoutLeaderboard.GetTopEloAsync("CHESS", 5));
     }
+
+    [Fact]
+    public async Task Duplicate_display_name_codes_are_logged_without_leaking_user_values()
+    {
+        var monitor = new AuthMonitor(new Service((req, _) => Task.FromResult(
+            req.DisplayName is null
+                ? new AuthResponse(false, "display_name_duplicate", "duplicate", new(2, "secret-user", "secret-display", 600, 600))
+                : new AuthResponse(false, "display_name_taken", "taken", new(2, "secret-user", "secret-display", 600, 600)))));
+
+        await monitor.HandleAsync(new("signin", "secret-user", "secret-pass"), default);
+        await monitor.HandleAsync(new("signin", "secret-user", "secret-pass", "secret-new-display"), default);
+        string log = string.Join("\n", monitor.DrainEvents());
+        Assert.DoesNotContain("secret-", log);
+        Assert.Contains("tên hiển thị bị trùng", log);
+        Assert.Contains("tên hiển thị mới đã được sử dụng", log);
+        Assert.Equal(2, monitor.Failed);
+    }
 }

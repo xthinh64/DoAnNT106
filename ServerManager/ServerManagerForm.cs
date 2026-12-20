@@ -268,7 +268,7 @@ public sealed class ServerManagerForm : Form
         GameServer? candidateGame = null;
         try
         {
-            var nextMonitor = new AuthMonitor(new AuthAdmissionService(new MySqlAuthService(connection, legacyMigration.Checked)));
+            var nextMonitor = new AuthMonitor(new DisplayNameFilterService(new AuthAdmissionService(new MySqlAuthService(connection, legacyMigration.Checked))));
             var sessions = new GameSessions(nextMonitor);
             monitor.Log("Đang khởi động và chờ hai game worker nội bộ…");
             candidateWorkers.Start(ports[1], ports[2]);

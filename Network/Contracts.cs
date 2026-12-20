@@ -43,3 +43,17 @@ public interface ILeaderboardReader
 {
     Task<IReadOnlyList<LeaderboardEntry>> GetTopEloAsync(string gameMode, int limit = 5, CancellationToken ct = default);
 }
+
+public enum DisplayNameUpdateResult
+{
+    Updated,
+    Taken,
+    PermissionDenied,
+    Unavailable
+}
+
+public interface IDisplayNameStore
+{
+    Task<bool> HasDuplicateDisplayNameAsync(int userId, string displayName, CancellationToken ct = default);
+    Task<DisplayNameUpdateResult> TryUpdateDisplayNameAsync(int userId, string newDisplayName, CancellationToken ct = default);
+}

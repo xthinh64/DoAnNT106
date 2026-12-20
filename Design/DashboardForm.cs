@@ -32,6 +32,7 @@ namespace OnlineChessGame
             InitializeComponent();
             ConfigureActiveRoomsGrid();
             ConfigureLeaderboardGrid();
+            WireVisualPolish();
             Activated += (_, _) => UpdatePlayerInfo();
             lblGuideBody.Text = "Elo nội bộ riêng cho Cờ vua / Caro (K=32). Mất kết nối giữa trận sẽ tạm dừng đồng hồ và giữ phòng tối đa 90 giây để người chơi trở lại.";
             queueTimer.Tick += (_, _) => lblQueueTimer.Text = $"Thời gian chờ: {(DateTime.UtcNow - queueStarted):mm\\:ss}";
@@ -73,20 +74,39 @@ namespace OnlineChessGame
         {
             elo = AuthConnection.Player?.ChessElo ?? elo;
             caroElo = AuthConnection.Player?.CaroElo ?? caroElo;
-            string initial = string.IsNullOrEmpty(playerName) ? "P" : playerName[..1].ToUpper();
+            string displayName = string.IsNullOrWhiteSpace(AuthConnection.Player?.DisplayName)
+                ? playerName
+                : AuthConnection.Player!.DisplayName;
+            string initial = string.IsNullOrEmpty(displayName) ? "P" : displayName[..1].ToUpperInvariant();
             lblAvatar.Text = initial;
-            lblName.Text = playerName;
-            lblElo.Text = $"Elo · Cờ vua {elo} / Caro {caroElo}";
+            lblName.Text = displayName;
+            string usernameTag = AuthConnection.Player is { } profile &&
+                !string.Equals(profile.DisplayName, profile.Username, StringComparison.OrdinalIgnoreCase)
+                ? $"@{profile.Username}  ·  "
+                : "";
+            lblElo.Text = $"{usernameTag}Elo · Cờ vua {elo}  /  Caro {caroElo}";
+        }
+
+        private void WireVisualPolish()
+        {
+            header.Paint += (_, e) => UIHelper.PaintBottomDivider(e.Graphics, header.Size);
+            pnlElo.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, pnlElo.Size, 8);
+            cardChess.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardChess.Size, 12, topAccent: ThemeColors.Primary);
+            cardCaro.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardCaro.Size, 12, topAccent: ThemeColors.Accent);
+            cardRooms.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardRooms.Size, 12);
+            cardLeaderboard.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardLeaderboard.Size, 12);
+            cardGuide.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, cardGuide.Size, 12, leftAccent: ThemeColors.Primary);
+            queuePanel.Paint += (_, e) => UIHelper.PaintCardBorder(e.Graphics, queuePanel.Size, 12, topAccent: ThemeColors.Primary);
         }
 
         private void ApplyCardRegions()
         {
             UIHelper.ApplyRoundedRegion(lblAvatar, 23);
-            UIHelper.ApplyRoundedRegion(pnlElo, 6);
+            UIHelper.ApplyRoundedRegion(pnlElo, 8);
             UIHelper.ApplyRoundedRegion(cardChess, 12);
-            UIHelper.ApplyRoundedRegion(pnlTagChess, 6);
+            UIHelper.ApplyRoundedRegion(pnlTagChess, 8);
             UIHelper.ApplyRoundedRegion(cardCaro, 12);
-            UIHelper.ApplyRoundedRegion(pnlTagCaro, 6);
+            UIHelper.ApplyRoundedRegion(pnlTagCaro, 8);
             UIHelper.ApplyRoundedRegion(queuePanel, 12);
             UIHelper.ApplyRoundedRegion(cardRooms, 12);
             UIHelper.ApplyRoundedRegion(cardLeaderboard, 12);
@@ -96,10 +116,10 @@ namespace OnlineChessGame
             UIHelper.ApplyRoundedRegion(btnRankedChess, 8);
             UIHelper.ApplyRoundedRegion(btnSoloCaro, 8);
             UIHelper.ApplyRoundedRegion(btnRankedCaro, 8);
-            UIHelper.ApplyRoundedRegion(btnCancelQueue, 6);
-            UIHelper.ApplyRoundedRegion(btnReconnectLobby, 6);
-            UIHelper.ApplyRoundedRegion(btnRefreshRooms, 6);
-            UIHelper.ApplyRoundedRegion(btnSpectateRoom, 6);
+            UIHelper.ApplyRoundedRegion(btnCancelQueue, 8);
+            UIHelper.ApplyRoundedRegion(btnReconnectLobby, 8);
+            UIHelper.ApplyRoundedRegion(btnRefreshRooms, 8);
+            UIHelper.ApplyRoundedRegion(btnSpectateRoom, 8);
             UIHelper.ApplyRoundedRegion(btnLbChess, 6);
             UIHelper.ApplyRoundedRegion(btnLbCaro, 6);
             UIHelper.ApplyRoundedRegion(btnLbAll, 6);
@@ -110,14 +130,14 @@ namespace OnlineChessGame
         private void ApplyCurrentTheme()
         {
             BackColor = ThemeColors.Background;
-            header.BackColor = ThemeColors.Surface;
+            header.BackColor = ThemeColors.HeaderBg;
             lblName.ForeColor = ThemeColors.TextPrimary;
             lblElo.ForeColor = ThemeColors.TextSecondary;
             lblAvatar.BackColor = ThemeColors.PrimaryLight;
+            lblAvatar.ForeColor = ThemeColors.TextOnPrimaryLight;
             pnlElo.BackColor = ThemeColors.SurfaceAlt;
             lblGuideTitle.ForeColor = ThemeColors.TextPrimary;
             lblGuideBody.ForeColor = ThemeColors.TextSecondary;
-            lblAvatar.ForeColor = ThemeColors.Primary;
 
             lblModeHeader.ForeColor = ThemeColors.TextSecondary;
             lblRoomsHeader.ForeColor = ThemeColors.TextSecondary;
@@ -128,29 +148,24 @@ namespace OnlineChessGame
             cardChess.BackColor = ThemeColors.Surface;
             lblTitleChess.ForeColor = ThemeColors.TextPrimary;
             lblDescChess.ForeColor = ThemeColors.TextSecondary;
-            pnlTagChess.BackColor = ThemeColors.Primary;
-            btnSoloChess.BackColor = ThemeColors.Primary;
-            btnSoloChess.ForeColor = ThemeColors.TextOnPrimary;
-            btnRankedChess.BackColor = ThemeColors.PrimaryLight;
-            btnRankedChess.ForeColor = ThemeColors.Primary;
-            lblTagChess.ForeColor = ThemeColors.TextOnPrimary;
+            pnlTagChess.BackColor = ThemeColors.PrimaryLight;
+            lblTagChess.ForeColor = ThemeColors.TextOnPrimaryLight;
+            UIHelper.StyleButton(btnSoloChess, ThemeColors.SurfaceAlt, ThemeColors.TextPrimary, ThemeColors.Border);
+            UIHelper.StyleButton(btnRankedChess, ThemeColors.Primary, ThemeColors.TextOnPrimary);
 
             cardCaro.BackColor = ThemeColors.Surface;
             lblTitleCaro.ForeColor = ThemeColors.TextPrimary;
             lblDescCaro.ForeColor = ThemeColors.TextSecondary;
-            pnlTagCaro.BackColor = ThemeColors.Accent;
-            btnSoloCaro.BackColor = ThemeColors.Primary;
-            btnSoloCaro.ForeColor = ThemeColors.TextOnPrimary;
-            btnRankedCaro.BackColor = ThemeColors.PrimaryLight;
-            btnRankedCaro.ForeColor = ThemeColors.Primary;
-            lblTagCaro.ForeColor = ThemeColors.TextOnPrimary;
+            pnlTagCaro.BackColor = ThemeColors.AccentLight;
+            lblTagCaro.ForeColor = ThemeColors.AccentText;
+            UIHelper.StyleButton(btnSoloCaro, ThemeColors.SurfaceAlt, ThemeColors.TextPrimary, ThemeColors.Border);
+            UIHelper.StyleButton(btnRankedCaro, ThemeColors.Primary, ThemeColors.TextOnPrimary);
 
             queuePanel.BackColor = ThemeColors.Surface;
             lblQueueStatus.ForeColor = ThemeColors.TextPrimary;
             lblQueueTimer.ForeColor = ThemeColors.TextSecondary;
-            btnCancelQueue.BackColor = ThemeColors.Danger;
-            btnLogout.BackColor = ThemeColors.SurfaceAlt;
-            btnLogout.ForeColor = ThemeColors.TextPrimary;
+            UIHelper.StyleButton(btnCancelQueue, ThemeColors.DangerLight, ThemeColors.DangerText, ThemeColors.Danger);
+            UIHelper.StyleButton(btnLogout, ThemeColors.SurfaceAlt, ThemeColors.TextPrimary, ThemeColors.Border);
 
             cardGuide.BackColor = ThemeColors.Surface;
             cardRooms.BackColor = ThemeColors.Surface;
@@ -160,43 +175,53 @@ namespace OnlineChessGame
             lblLeaderboardEmpty.BackColor = ThemeColors.Surface;
             lblLeaderboardEmpty.ForeColor = ThemeColors.TextSecondary;
 
-            btnReconnectLobby.BackColor = ThemeColors.Warning;
-            btnReconnectLobby.ForeColor = Color.White;
-            btnRefreshRooms.BackColor = ThemeColors.PrimaryLight;
-            btnRefreshRooms.ForeColor = ThemeColors.Primary;
-            btnSpectateRoom.BackColor = ThemeColors.Primary;
-            btnSpectateRoom.ForeColor = ThemeColors.TextOnPrimary;
+            UIHelper.StyleButton(btnReconnectLobby, ThemeColors.WarningLight, ThemeColors.WarningText, ThemeColors.Warning);
+            UIHelper.StyleButton(btnRefreshRooms, ThemeColors.SurfaceAlt, ThemeColors.TextPrimary, ThemeColors.Border);
+            UpdateSpectateButtonStyle();
             UpdateLeaderboardFilterButtons();
 
+            Color altRow = UIHelper.Blend(ThemeColors.Surface, ThemeColors.SurfaceAlt, 0.55f);
+
             dgvActiveRooms.BackgroundColor = ThemeColors.Surface;
-            dgvActiveRooms.GridColor = ThemeColors.Border;
+            dgvActiveRooms.GridColor = ThemeColors.BorderSubtle;
+            dgvActiveRooms.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.BackColor = ThemeColors.SurfaceAlt;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.ForeColor = ThemeColors.TextSecondary;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.SelectionBackColor = ThemeColors.SurfaceAlt;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.SelectionForeColor = ThemeColors.TextSecondary;
             dgvActiveRooms.ColumnHeadersDefaultCellStyle.Font = ThemeColors.FontGridHeader;
+            dgvActiveRooms.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
             dgvActiveRooms.DefaultCellStyle.BackColor = ThemeColors.Surface;
             dgvActiveRooms.DefaultCellStyle.ForeColor = ThemeColors.TextPrimary;
             dgvActiveRooms.DefaultCellStyle.SelectionBackColor = ThemeColors.PrimaryLight;
-            dgvActiveRooms.DefaultCellStyle.SelectionForeColor = ThemeColors.Primary;
+            dgvActiveRooms.DefaultCellStyle.SelectionForeColor = ThemeColors.TextOnPrimaryLight;
             dgvActiveRooms.DefaultCellStyle.Font = ThemeColors.FontGridCell;
+            dgvActiveRooms.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+            dgvActiveRooms.AlternatingRowsDefaultCellStyle.BackColor = altRow;
 
             dgvLeaderboard.BackgroundColor = ThemeColors.Surface;
-            dgvLeaderboard.GridColor = ThemeColors.Border;
+            dgvLeaderboard.GridColor = ThemeColors.BorderSubtle;
+            dgvLeaderboard.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.BackColor = ThemeColors.SurfaceAlt;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.ForeColor = ThemeColors.TextSecondary;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionBackColor = ThemeColors.SurfaceAlt;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionForeColor = ThemeColors.TextSecondary;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.Font = ThemeColors.FontGridHeader;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
             dgvLeaderboard.DefaultCellStyle.BackColor = ThemeColors.Surface;
             dgvLeaderboard.DefaultCellStyle.ForeColor = ThemeColors.TextPrimary;
             dgvLeaderboard.DefaultCellStyle.SelectionBackColor = ThemeColors.Surface;
             dgvLeaderboard.DefaultCellStyle.SelectionForeColor = ThemeColors.TextPrimary;
             dgvLeaderboard.DefaultCellStyle.Font = ThemeColors.FontGridCell;
+            dgvLeaderboard.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+            dgvLeaderboard.AlternatingRowsDefaultCellStyle.BackColor = altRow;
 
             btnThemeToggle.Text = ThemeColors.CurrentTheme == AppTheme.Light ? "Giao diện sáng" : "Giao diện tối";
-            btnThemeToggle.BackColor = ThemeColors.CurrentTheme == AppTheme.Light ? Color.FromArgb(224, 238, 255) : Color.FromArgb(6, 78, 59);
-            btnThemeToggle.ForeColor = ThemeColors.CurrentTheme == AppTheme.Light ? Color.FromArgb(37, 99, 235) : Color.FromArgb(52, 211, 153);
+            UIHelper.StyleButton(btnThemeToggle, ThemeColors.PrimaryLight, ThemeColors.TextOnPrimaryLight);
+
+            lblRoomsEmpty.BringToFront();
+            lblLeaderboardEmpty.BringToFront();
+            Invalidate(true);
         }
 
         private void BtnThemeToggle_Click(object? sender, EventArgs e)
@@ -499,8 +524,18 @@ namespace OnlineChessGame
 
         private static void ApplyFilterButtonStyle(Button button, bool active)
         {
-            button.BackColor = active ? ThemeColors.Primary : ThemeColors.PrimaryLight;
-            button.ForeColor = active ? ThemeColors.TextOnPrimary : ThemeColors.Primary;
+            if (active)
+                UIHelper.StyleButton(button, ThemeColors.Primary, ThemeColors.TextOnPrimary);
+            else
+                UIHelper.StyleButton(button, ThemeColors.PrimaryLight, ThemeColors.TextOnPrimaryLight);
+        }
+
+        private void UpdateSpectateButtonStyle()
+        {
+            if (btnSpectateRoom.Enabled)
+                UIHelper.StyleButton(btnSpectateRoom, ThemeColors.Primary, ThemeColors.TextOnPrimary);
+            else
+                UIHelper.StyleButton(btnSpectateRoom, ThemeColors.SurfaceAlt, ThemeColors.TextSecondary, ThemeColors.Border);
         }
 
         private void SelectLeaderboardMode(string mode)
@@ -656,6 +691,7 @@ namespace OnlineChessGame
         {
             btnSpectateRoom.Enabled = queuedMode is null && !openingBoard && !spectateRequested &&
                 GameClient.Instance.IsConnected && dgvActiveRooms.CurrentRow?.Tag is ActiveRoomInfo;
+            UpdateSpectateButtonStyle();
         }
 
         private void DgvActiveRooms_SelectionChanged(object? sender, EventArgs e) => UpdateSpectateButtonState();

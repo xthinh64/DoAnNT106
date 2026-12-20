@@ -13,7 +13,7 @@ internal sealed class ChessDifficultyDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(520, 390);
+        ClientSize = new Size(520, 404);
         BackColor = ThemeColors.Background;
 
         var title = new Label
@@ -22,7 +22,8 @@ internal sealed class ChessDifficultyDialog : Form
             Font = ThemeColors.FontTitle,
             ForeColor = ThemeColors.TextPrimary,
             AutoSize = true,
-            Location = new Point(24, 20)
+            Location = new Point(24, 20),
+            UseMnemonic = false
         };
         Controls.Add(title);
 
@@ -32,29 +33,28 @@ internal sealed class ChessDifficultyDialog : Form
             Font = ThemeColors.FontBody,
             ForeColor = ThemeColors.TextSecondary,
             AutoSize = true,
-            Location = new Point(26, 58)
+            Location = new Point(24, 58),
+            UseMnemonic = false
         };
         Controls.Add(subtitle);
 
-        int y = 96;
+        int y = 98;
         bool local = StockfishClient.FindExecutable() is null;
         foreach (ChessDifficulty difficulty in ChessDifficulty.All.Where(d => !local || d != ChessDifficulty.Expert))
         {
             var button = new Button
             {
-                Text = local ? difficulty.DisplayName : $"{difficulty.DisplayName}  •  Elo khoảng {difficulty.DisplayElo}\r\n{difficulty.Description}",
+                Text = local ? difficulty.DisplayName : $"{difficulty.DisplayName}  ·  Elo khoảng {difficulty.DisplayElo}\r\n{difficulty.Description}",
                 Tag = difficulty,
                 Font = ThemeColors.FontBodyBold,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(14, 0, 8, 0),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = ThemeColors.Surface,
-                ForeColor = ThemeColors.TextPrimary,
-                Size = new Size(470, 58),
+                Padding = new Padding(16, 0, 12, 0),
+                Size = new Size(472, 60),
                 Location = new Point(24, y),
                 Cursor = Cursors.Hand
             };
-            button.FlatAppearance.BorderColor = ThemeColors.Border;
+            UIHelper.StyleButton(button, ThemeColors.Surface, ThemeColors.TextPrimary, ThemeColors.Border);
+            UIHelper.ApplyRoundedRegion(button, 10);
             button.Click += (_, _) =>
             {
                 SelectedDifficulty = (ChessDifficulty)button.Tag;
@@ -62,7 +62,7 @@ internal sealed class ChessDifficultyDialog : Form
                 Close();
             };
             Controls.Add(button);
-            y += 66;
+            y += 68;
         }
     }
 }
