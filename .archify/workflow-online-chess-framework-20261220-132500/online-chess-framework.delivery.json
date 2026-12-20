@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "70850129-b4a2-41a9-bda4-cae0de90f446",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+  "output": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+  "specification": {
+    "sha256": "ee25188865e114146d8c43059f44c0d92abc4f9a585da27b1fd0b9ecedaf137e",
+    "bytes": 12972
+  },
+  "artifact": {
+    "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+    "bytes": 978735
+  }
+}

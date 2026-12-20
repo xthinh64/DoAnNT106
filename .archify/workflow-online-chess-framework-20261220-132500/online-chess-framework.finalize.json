@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-12-20T06:32:53.155Z",
+  "specification": {
+    "path": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+    "sha256": "ee25188865e114146d8c43059f44c0d92abc4f9a585da27b1fd0b9ecedaf137e",
+    "bytes": 12972
+  },
+  "artifact": {
+    "path": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+    "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+    "bytes": 978735
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/usr/bin/node",
+        "/home/krinoa/.gemini/config/skills/archify/bin/archify.mjs",
+        "deliver",
+        "workflow",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/mnt/q/DoAnNT106",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "ee25188865e114146d8c43059f44c0d92abc4f9a585da27b1fd0b9ecedaf137e",
+          "bytes": 12972
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 1734,
+      "command": [
+        "/usr/bin/node",
+        "/home/krinoa/.gemini/config/skills/archify/bin/archify.mjs",
+        "deliver",
+        "workflow",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/mnt/q/DoAnNT106",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "70850129-b4a2-41a9-bda4-cae0de90f446",
+        "ok": true,
+        "command": "deliver",
+        "type": "workflow",
+        "input": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/candidate.json",
+        "output": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "specification": {
+          "sha256": "ee25188865e114146d8c43059f44c0d92abc4f9a585da27b1fd0b9ecedaf137e",
+          "bytes": 12972
+        },
+        "artifact": {
+          "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+          "bytes": 978735
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/xthinh64/DoAnNT106",
+          "revision": "d1ef38355e72b8140fbb9a61cb387212b0161969",
+          "references": 29,
+          "linkMode": "local-only"
+        },
+        "diagnostics": [
+          {
+            "code": "i18n/locale-fallback",
+            "severity": "warning",
+            "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+            "subject": {
+              "diagramType": "workflow",
+              "path": "/meta/locale"
+            },
+            "evidence": {
+              "locale": "vi",
+              "bundledLocales": [
+                "en",
+                "zh-CN",
+                "zh-TW",
+                "es",
+                "ko",
+                "ar",
+                "ru",
+                "th"
+              ]
+            },
+            "supportedFixes": [
+              "Supply meta.translations for this locale.",
+              "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru, th."
+            ]
+          }
+        ],
+        "updateNotice": {
+          "embedded": true,
+          "installedVersion": "3.3.5",
+          "availableVersion": "3.4.0"
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "stderr": "archify: meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English."
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 269,
+      "command": [
+        "/usr/bin/node",
+        "/home/krinoa/.gemini/config/skills/archify/bin/archify.mjs",
+        "check",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "artifact": {
+          "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+          "bytes": 978735
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 10,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 6.037871956717764,
+            "maxBends": 0,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 8,
+            "minInteriorSegmentPx": null,
+            "shortSegmentCount": 10,
+            "shortEndpointSegmentCount": 10,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": null,
+            "requestedTargetMet": null,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "node",
+              "id": "board_play"
+            },
+            "minimumSourceTextPx": 7.2,
+            "minimumProjectedTextPx": 6.037871956717764,
+            "semanticTextCount": 52
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "70850129-b4a2-41a9-bda4-cae0de90f446"
+      }
+    },
+    "browser-check": {
+      "status": "skipped",
+      "exitCode": 2,
+      "durationMs": 370,
+      "command": [
+        "/usr/bin/node",
+        "/home/krinoa/.gemini/config/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "skipped",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "70850129-b4a2-41a9-bda4-cae0de90f446",
+        "artifact": {
+          "path": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+          "sha256": "30f13f6a3fa42d69659086eb761be9c459cd9f793bab6415d94477c25f73e882",
+          "bytes": 978735
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "unavailable",
+          "executable": null
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/chrome-unavailable",
+            "severity": "warning",
+            "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+            "subject": {
+              "artifact": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html"
+            },
+            "evidence": {
+              "executable": null
+            },
+            "supportedFixes": [
+              "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "skipped",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "readability": {
+          "status": "skipped",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "online-chess-framework.browser-check.json",
+          "files": []
+        },
+        "error": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.finalize.json",
+    "summaryReceipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.finalize-summary.json",
+    "browserCheckReceipt": "/home/krinoa/.gemini/antigravity-cli/brain/408cf3ea-b3de-459a-9436-a10a693f4b77/scratch/archify-run/.archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-12-20T06:32:55.667Z",
+  "durationMs": 2512,
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-20T06:26:55.776Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.5 → 3.4.0. A previous check at 2026-12-20T06:26:55.776Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  }
+}

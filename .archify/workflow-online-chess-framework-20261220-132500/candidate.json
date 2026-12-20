@@ -1,0 +1,301 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "OnlineChessGame Framework — Luồng vận hành tổng thể",
+    "locale": "vi",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-online-chess-framework-20261220-132500/online-chess-framework.html",
+    "repository": {
+      "url": "https://github.com/xthinh64/DoAnNT106.git",
+      "revision": "d1ef38355e72b8140fbb9a61cb387212b0161969",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "frontend": { "label": "WinForms Client" },
+        "backend": { "label": "Điều phối Gateway / Worker" },
+        "security": { "label": "Bảo mật, Lọc tên & Phục hồi" },
+        "messagebus": { "label": "Điều phối Worker / Reconnect" },
+        "database": { "label": "Lưu trữ MySQL" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "client", "label": "WinForms Client" },
+    { "id": "gateway", "label": "TLS Gateway" },
+    { "id": "workers_db", "label": "Game Workers & MySQL" },
+    { "id": "recovery", "label": "Phục hồi & Failover", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "auth_lobby", "label": "1. Xác thực, Lọc tên & Sảnh", "fromCol": 0, "toCol": 1 },
+    { "id": "match_play", "label": "2. Ghép trận & Thi đấu", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "commit_recover", "label": "3. Lưu trữ, Elo & Phục hồi", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "grp_match_loop", "label": "Vòng lặp nước đi có kiểm luật", "lane": "gateway", "fromCol": 3, "toCol": 4, "variant": "emphasis" },
+    { "id": "grp_recovery", "label": "Luồng xử lý sự cố (90s / Gen+1)", "lane": "recovery", "fromCol": 3, "toCol": 5, "variant": "security" }
+  ],
+  "mainPath": [
+    "login",
+    "auth_gate",
+    "lobby",
+    "ticket_session",
+    "queue_match",
+    "board_play",
+    "match_router",
+    "commit_publish",
+    "state_sync"
+  ],
+  "nodes": [
+    {
+      "id": "login",
+      "lane": "client",
+      "col": 0,
+      "type": "frontend",
+      "label": "Đăng nhập / Đổi tên",
+      "sublabel": "LoginForm · RenameDialog",
+      "explanation": "Đăng nhập TLS 1.2/1.3; khi máy chủ báo display_name_duplicate, DisplayNameChangeDialog yêu cầu nhập tên hiển thị mới duy nhất trước khi vào sảnh.",
+      "sources": [
+        { "path": "Design/LoginForm.cs", "line": 146, "end_line": 205, "label": "BtnLogin_Click" },
+        { "path": "Design/DisplayNameChangeDialog.cs", "line": 8, "end_line": 55, "label": "DisplayNameChangeDialog" }
+      ]
+    },
+    {
+      "id": "auth_gate",
+      "lane": "gateway",
+      "col": 0,
+      "type": "security",
+      "label": "Auth & Filter",
+      "sublabel": "Admission · NameFilter",
+      "explanation": "AuthAdmissionService giới hạn tải (token bucket/concurrency), sau đó DisplayNameFilterService kiểm tra trùng tên hiển thị khi signin trước khi cấp SessionToken.",
+      "sources": [
+        { "path": "Auth/AuthAdmissionService.cs", "line": 50, "end_line": 65, "label": "AuthAdmissionService" },
+        { "path": "Auth/DisplayNameFilterService.cs", "line": 70, "end_line": 175, "label": "DisplayNameFilterService" },
+        { "path": "Server/GameServer.cs", "line": 155, "end_line": 161, "label": "Gateway auth op" }
+      ]
+    },
+    {
+      "id": "mysql_auth",
+      "lane": "workers_db",
+      "col": 0,
+      "type": "database",
+      "label": "MySQL Users & Stats",
+      "sublabel": "PBKDF2 · display_name",
+      "sources": [
+        { "path": "Auth/MySqlAuthService.cs", "line": 79, "end_line": 145, "label": "IDisplayNameStore" },
+        { "path": "Auth/MySqlAuthService.cs", "line": 151, "end_line": 215, "label": "HandleAsync" }
+      ]
+    },
+    {
+      "id": "rename_dialog",
+      "lane": "recovery",
+      "col": 0,
+      "type": "security",
+      "label": "Đổi tên hiển thị",
+      "sublabel": "RenameDialog · TLS",
+      "explanation": "Khi signin gặp mã display_name_duplicate, hộp thoại yêu cầu nhập tên hiển thị mới duy nhất và gửi lại signin kèm DisplayName để cập nhật MySQL trước khi vào sảnh.",
+      "sources": [
+        { "path": "Design/DisplayNameChangeDialog.cs", "line": 8, "end_line": 55, "label": "DisplayNameChangeDialog" },
+        { "path": "Design/LoginForm.cs", "line": 175, "end_line": 205, "label": "Handle display_name_duplicate" }
+      ]
+    },
+    {
+      "id": "lobby",
+      "lane": "client",
+      "col": 1,
+      "type": "frontend",
+      "label": "Sảnh Dashboard",
+      "sublabel": "DisplayName · BXH · Xem trận",
+      "sources": [
+        { "path": "Design/DashboardForm.cs", "line": 72, "end_line": 88, "label": "UpdatePlayerInfo" },
+        { "path": "Design/DashboardForm.cs", "line": 274, "end_line": 305, "label": "FindMatchAsync" }
+      ]
+    },
+    {
+      "id": "ticket_session",
+      "lane": "gateway",
+      "col": 1,
+      "type": "security",
+      "label": "Ticket & Resume",
+      "sublabel": "Vé 1 lần · TryResumePlayer",
+      "sources": [
+        { "path": "Server/GameServer.cs", "line": 161, "end_line": 196, "label": "Ticket & game auth" }
+      ]
+    },
+    {
+      "id": "startup_gate",
+      "lane": "recovery",
+      "col": 1,
+      "type": "security",
+      "label": "Startup Recovery",
+      "sublabel": "Reclaim Gen+1 / Abort Rev0",
+      "sources": [
+        { "path": "Server/GameServer.cs", "line": 85, "end_line": 101, "label": "StartCoreAsync" },
+        { "path": "Server/DurableMatches.cs", "line": 108, "end_line": 155, "label": "RecoverOnStartupAsync" }
+      ]
+    },
+    {
+      "id": "queue_match",
+      "lane": "gateway",
+      "col": 2,
+      "type": "backend",
+      "label": "RoomManager",
+      "sublabel": "Hàng chờ FIFO · Spectator",
+      "sources": [
+        { "path": "Server/GameServer.cs", "line": 247, "end_line": 315, "label": "FIND_MATCH" },
+        { "path": "Server/RoomManager.cs", "line": 412, "end_line": 455, "label": "EnqueueOrMatch" }
+      ]
+    },
+    {
+      "id": "worker_pool",
+      "lane": "workers_db",
+      "col": 2,
+      "type": "messagebus",
+      "label": "GameWorkerPool",
+      "sublabel": "Cân bằng N-1 · Heartbeat",
+      "sources": [
+        { "path": "Server/GameWorkerPool.cs", "line": 213, "end_line": 285, "label": "OpenRoomAsync" }
+      ]
+    },
+    {
+      "id": "board_play",
+      "lane": "client",
+      "col": 3,
+      "type": "frontend",
+      "label": "Bàn cờ & Khán giả",
+      "sublabel": "Chess/Caro · MOVE & CHAT",
+      "sources": [
+        { "path": "Design/GameClient.cs", "line": 208, "end_line": 277, "label": "ListenLoopAsync" },
+        { "path": "Design/ChessBoardForm.cs", "line": 115, "end_line": 140, "label": "ChessBoardForm_Load" }
+      ]
+    },
+    {
+      "id": "match_router",
+      "lane": "gateway",
+      "col": 3,
+      "type": "backend",
+      "label": "DurableMatches",
+      "sublabel": "MatchGate · Relay worker",
+      "sources": [
+        { "path": "Server/GameServer.cs", "line": 334, "end_line": 382, "label": "Route MOVE/CHAT" },
+        { "path": "Server/DurableMatches.cs", "line": 468, "end_line": 515, "label": "HandleAsync" }
+      ]
+    },
+    {
+      "id": "worker_rules",
+      "lane": "workers_db",
+      "col": 3,
+      "type": "backend",
+      "label": "GameWorker & Rules",
+      "sublabel": "Kiểm luật · Tính đồng hồ",
+      "sources": [
+        { "path": "Server/GameWorker.cs", "line": 115, "end_line": 135, "label": "Worker RPC" },
+        { "path": "Server/MatchRules.cs", "line": 10, "end_line": 47, "label": "MatchRules.Apply" }
+      ]
+    },
+    {
+      "id": "commit_publish",
+      "lane": "gateway",
+      "col": 4,
+      "type": "backend",
+      "label": "Commit & Broadcast",
+      "sublabel": "Lưu snapshot · Gửi 2 đấu thủ",
+      "sources": [
+        { "path": "Server/DurableMatches.cs", "line": 515, "end_line": 545, "label": "Update & Publish" }
+      ]
+    },
+    {
+      "id": "mysql_match",
+      "lane": "workers_db",
+      "col": 4,
+      "type": "database",
+      "label": "MySQL MatchStore",
+      "sublabel": "CAS Gen/Rev · Chốt Elo K=32",
+      "sources": [
+        { "path": "Server/MatchStore.cs", "line": 55, "end_line": 109, "label": "UpdateAsync" }
+      ]
+    },
+    {
+      "id": "failover",
+      "lane": "recovery",
+      "col": 3,
+      "type": "security",
+      "label": "Worker Failover",
+      "sublabel": "Đóng băng giờ · Gen+1",
+      "sources": [
+        { "path": "Server/DurableMatches.cs", "line": 555, "end_line": 610, "label": "EnsureWorkerAsync" }
+      ]
+    },
+    {
+      "id": "state_sync",
+      "lane": "client",
+      "col": 5,
+      "type": "frontend",
+      "label": "Đồng bộ STATE & Elo",
+      "sublabel": "Cập nhật bàn cờ · Rating",
+      "sources": [
+        { "path": "Design/GameClient.cs", "line": 239, "end_line": 252, "label": "Apply STATE & Rating" }
+      ]
+    },
+    {
+      "id": "disconnect_wait",
+      "lane": "recovery",
+      "col": 5,
+      "type": "messagebus",
+      "label": "Chờ Reconnect 90s",
+      "sublabel": "RECOVERING · Resume / Hủy",
+      "sources": [
+        { "path": "Server/DurableMatches.cs", "line": 160, "end_line": 240, "label": "DisconnectAsync" },
+        { "path": "Server/DurableMatches.cs", "line": 260, "end_line": 340, "label": "TryResume & Advance" }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "e_login_auth", "from": "login", "to": "auth_gate", "label": "signin / signup", "variant": "emphasis" },
+    { "id": "e_auth_db", "from": "auth_gate", "to": "mysql_auth", "label": "PBKDF2 / lọc tên", "variant": "default" },
+    { "id": "e_dup_rename", "from": "mysql_auth", "to": "rename_dialog", "label": "trùng tên → đổi tên", "variant": "security", "role": "error" },
+    { "id": "e_auth_lobby", "from": "auth_gate", "to": "lobby", "label": "SessionToken", "variant": "emphasis" },
+    { "id": "e_lobby_ticket", "from": "lobby", "to": "ticket_session", "label": "ticket → game", "variant": "emphasis" },
+    { "id": "e_startup_resume", "from": "startup_gate", "to": "ticket_session", "label": "ván đang chờ", "variant": "dashed", "role": "branch" },
+    { "id": "e_ticket_queue", "from": "ticket_session", "to": "queue_match", "label": "FIND_MATCH / SPECTATE", "variant": "emphasis" },
+    { "id": "e_queue_pool", "from": "queue_match", "to": "worker_pool", "label": "OpenRoomAsync", "variant": "default" },
+    { "id": "e_queue_board", "from": "queue_match", "to": "board_play", "label": "MATCH_FOUND", "variant": "emphasis" },
+    { "id": "e_board_router", "from": "board_play", "to": "match_router", "label": "MOVE / DRAW / SURR", "variant": "emphasis" },
+    { "id": "e_router_rules", "from": "match_router", "to": "worker_rules", "label": "RelayAsync", "variant": "default" },
+    { "id": "e_router_commit", "from": "match_router", "to": "commit_publish", "label": "candidate Rev+1", "variant": "emphasis" },
+    { "id": "e_commit_db", "from": "commit_publish", "to": "mysql_match", "label": "CAS Update + Elo", "variant": "default" },
+    { "id": "e_commit_sync", "from": "commit_publish", "to": "state_sync", "label": "STATE + Rating", "variant": "emphasis" },
+    { "id": "e_router_failover", "from": "worker_rules", "to": "failover", "label": "worker lỗi", "variant": "security", "role": "error" },
+    { "id": "e_failover_pool", "from": "failover", "to": "worker_pool", "label": "mở worker mới", "variant": "dashed", "role": "branch" },
+    { "id": "e_commit_disconnect", "from": "commit_publish", "to": "disconnect_wait", "label": "mất kết nối", "variant": "security", "role": "error" },
+    { "id": "e_disconnect_db", "from": "disconnect_wait", "to": "mysql_match", "label": "quá 90s → ABORT", "variant": "dashed", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Biên giới tiến trình & Lọc tên hiển thị",
+      "items": [
+        "Client chỉ gọi TLS Gateway (:8888); không giữ mật khẩu DB hay nối trực tiếp MySQL",
+        "DisplayNameFilterService chặn trùng display_name khi signin và yêu cầu đổi tên qua DisplayNameChangeDialog"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tính nhất quán dữ liệu & Elo",
+      "items": [
+        "Chỉ Gateway ghi MySQL qua CAS (generation, revision, result IS NULL) và UPDATE(display_name) trong transaction",
+        "Elo nội bộ K=32 (khởi điểm 600, tách riêng CHESS/CARO) chốt trong cùng transaction"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Phục hồi sự cố & UI WinForms",
+      "items": [
+        "Worker chết: chuyển sang worker còn sống, tăng Generation+1; Client mất mạng giữ phòng 90s",
+        "WinForms 2 Theme tương phản WCAG AA/AAA (Light / Deep Slate-Emerald), font đồng hồ tabular Consolas"
+      ]
+    }
+  ]
+}
